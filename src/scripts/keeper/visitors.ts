@@ -186,12 +186,16 @@ export function renderVisitors(
       tabindex: '0',
       'aria-label': 'Visits chart: use the left and right arrow keys to read each period',
     });
-    const pts: Point[] = v.series.pageviews.map((p, i) => ({
+    const allPts: Point[] = v.series.pageviews.map((p, i) => ({
       key: p.x,
       ...periodLabel(v.unit, p.x),
       a: p.y,
       b: v.series.visitors[i]?.y ?? 0,
     }));
+    // a long range on a young site starts with weeks of nothing: begin at the first period with traffic
+    // (but always keep the last 14 periods, so a quiet stretch at the end still shows)
+    const firstSeen = allPts.findIndex((p) => p.a > 0 || p.b > 0);
+    const pts = firstSeen > 0 ? allPts.slice(Math.min(firstSeen, Math.max(0, allPts.length - 14))) : allPts;
     const total = h('p', {
       class: 'k-card__sub',
       text: `${num(pts.reduce((a, p) => a + p.a, 0))} page views · ${num(pts.reduce((a, p) => a + p.b, 0))} visitors in this chart`,
@@ -205,33 +209,47 @@ export function renderVisitors(
     const limit = o.full ? 25 : 6;
     const pageLabel = (p: string) => o.pageTitles[p.replace(/\/$/, '') || '/'] ?? p;
 
+    // Today / this week / this month: on a young site they are the same numbers three times, so merge them
+    const same = (x: Totals, y: Totals) =>
+      x.visits === y.visits && x.visitors === y.visitors && x.pageviews === y.pageviews;
+    const periodHint = `${HOW.visits}\n${HOW.visitors}\n${HOW.pageviews}`;
+    const periodSub = (x: Totals) => `${num(x.visitors)} visitors · ${num(x.pageviews)} page views`;
+    const weekIsToday = same(P.week, P.today);
+    const monthIsWeek = same(P.month, P.week);
+    const periodCards = [
+      kpi({
+        icon: 'sun',
+        label: `Today${weekIsToday ? (monthIsWeek ? ' (also this week and month)' : ' (also this week)') : ''} · visits`,
+        value: num(P.today.visits),
+        sub: periodSub(P.today),
+        hint: periodHint,
+      }),
+      weekIsToday
+        ? null
+        : kpi({
+            icon: 'calendar-dots',
+            label: `This week (from Monday)${monthIsWeek ? ' (also this month)' : ''} · visits`,
+            value: num(P.week.visits),
+            sub: periodSub(P.week),
+            hint: periodHint,
+          }),
+      monthIsWeek
+        ? null
+        : kpi({
+            icon: 'calendar',
+            label: 'This month · visits',
+            value: num(P.month.visits),
+            sub: periodSub(P.month),
+            hint: periodHint,
+          }),
+    ].filter((x) => x !== null);
+
     host.replaceChildren(
       head(
         `Counted by the site itself · days in ${KEEPER_TZ_LABEL} · ${v.allEnv ? 'including preview & dev · ' : ''}updated ${updated ? `${updated} min ago` : 'just now'}`,
       ),
-      h('div', { class: 'k-kpis' }, [
-        kpi({
-          icon: 'sun',
-          label: 'Today · visits',
-          value: num(P.today.visits),
-          sub: `${num(P.today.visitors)} visitors · ${num(P.today.pageviews)} page views`,
-          hint: `${HOW.visits}\n${HOW.visitors}\n${HOW.pageviews}`,
-        }),
-        kpi({
-          icon: 'calendar-dots',
-          label: 'This week (from Monday) · visits',
-          value: num(P.week.visits),
-          sub: `${num(P.week.visitors)} visitors · ${num(P.week.pageviews)} page views`,
-          hint: `${HOW.visits}\n${HOW.visitors}\n${HOW.pageviews}`,
-        }),
-        kpi({
-          icon: 'calendar',
-          label: 'This month · visits',
-          value: num(P.month.visits),
-          sub: `${num(P.month.visitors)} visitors · ${num(P.month.pageviews)} page views`,
-          hint: `${HOW.visits}\n${HOW.visitors}\n${HOW.pageviews}`,
-        }),
-      ]),
+      groupTitle('Overview'),
+      h('div', { class: 'k-kpis' }, periodCards),
       h('section', { class: 'k-card' }, [
         h('div', { class: 'k-card__head' }, [
           h('div', {}, [h('h2', {}, [icon('chart-line-up'), h('span', { text: 'Visits' })]), total]),
