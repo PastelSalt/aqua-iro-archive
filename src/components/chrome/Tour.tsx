@@ -173,6 +173,10 @@ export default function Tour() {
   // start after the splash is gone (or right away when it was already seen this session)
   useEffect(() => {
     if (read<boolean>(KEYS.tourDone, false)) return;
+    // on a phone the tour covers most of the screen (and in-app browsers such as X's put their own bar over
+    // the bottom of the page), so a first visit doesn't open it by itself; HELP → Replay still does
+    const phone = window.matchMedia('(max-width: 700px)').matches;
+    if (phone && !read<number>(KEYS.tourReplay, 0, 'session')) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // the splash fades out for 700 ms after it marks itself seen
     const begin = () =>
@@ -269,7 +273,9 @@ export default function Tour() {
     const below = hole.y + hole.h / 2 < vh / 2;
     const top = below ? hole.y + hole.h + 14 : hole.y - 14 - cardH;
     const left = Math.max(16, Math.min(vw - cardW - 16, hole.x + hole.w / 2 - cardW / 2));
-    cardStyle = `width:${cardW}px;left:${left}px;top:${Math.max(12, Math.min(vh - cardH - 12, top))}px`;
+    // small screens keep the card clear of the browser's own bottom bar
+    const bottomGap = vw < 700 ? 100 : 12;
+    cardStyle = `width:${cardW}px;left:${left}px;top:${Math.max(12, Math.min(vh - cardH - bottomGap, top))}px`;
   } else {
     cardStyle = `width:${cardW}px;left:${(vw - cardW) / 2}px;top:${Math.max(12, (vh - cardH) / 2)}px`;
   }

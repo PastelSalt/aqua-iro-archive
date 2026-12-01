@@ -60,6 +60,7 @@ export const KEYS = {
   splashSession: 'aia:splash',
   /** sessionStorage: HELP → "Replay the tour" asked for the splash + tour after the reload */
   replay: 'aia:replay',
+  tourReplay: 'aia:tour.replay',
   /** the loading screen's title screen has been seen (first-ever visit only; FULL-UPDATE-PLAN §B2) */
   titleSeen: 'aia:title',
 } as const;
