@@ -80,7 +80,11 @@ const PAGES: { id: string; no: string; ja: string; en: string; art: string; cred
 ];
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
 
+// home.jpg and default.jpg are the hand-made collage card (public/og); don't overwrite them
+const KEEP = new Set(['home', 'default']);
+
 for (const p of PAGES) {
+  if (KEEP.has(p.id)) continue;
   const isPose = p.art.includes('/poses/');
   const art = await sharp(p.art)
     .resize(isPose ? { height: 600 } : { width: 470, height: 470, fit: 'cover' })
