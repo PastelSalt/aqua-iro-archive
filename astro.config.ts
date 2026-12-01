@@ -15,7 +15,9 @@ export default defineConfig({
   }),
   integrations: [
     preact(),
-    sitemap({ filter: (page) => !page.includes('/keeper') && !page.includes('/api/') }),
+    sitemap({
+      filter: (page) => !page.includes('/keeper') && !page.includes('/api/') && !page.endsWith('/gift'),
+    }),
   ],
   trailingSlash: 'never',
   compressHTML: true, // Astro 7 default is 'jsx'; true keeps inline whitespace predictable for JP/EN mixed text

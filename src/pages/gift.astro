@@ -1,0 +1,48 @@
+---
+/**
+ * Share link for social posts (X, Discord…): a tiny page with its own preview card that sends
+ * visitors straight to Home. Crawlers read the card tags and don't run the script, so the card can
+ * be refreshed without waiting for a platform's cache of the home URL to expire.
+ * noindex: it is not a page for search, and it is kept out of the sitemap.
+ */
+const site = 'https://aqua-iro-archive.vercel.app';
+const image = `${site}/og/aqua-iro-archive-card.jpg`;
+const title = 'Aqua Iro Archive — 湊あくあ ファンアーカイブ | Minato Aqua Fan Archive';
+const description =
+  '湊あくあの6年間（2018–2024）を一つにまとめた非公式ファンアーカイブ。An unofficial fan archive of Minato Aqua: streams, songs, art and a place to leave her a note.';
+---
+
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content="noindex, follow" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Aqua Iro Archive" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={`${site}/gift`} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Aqua Iro Archive — art of Minato Aqua behind the title" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+    <script is:inline>
+      location.replace('/');
+    </script>
+    <noscript>
+      <meta http-equiv="refresh" content="0; url=/" />
+    </noscript>
+  </head>
+  <body>
+    <p>
+      <a href="/">Aqua Iro Archive</a>
+    </p>
+  </body>
+</html>
