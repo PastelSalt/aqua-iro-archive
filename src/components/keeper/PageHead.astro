@@ -1,20 +1,18 @@
 ---
-/** Keeper page head (docs/plans/KEEPER-UPDATE-PLAN.md §7): ticket title with an icon, one-line hint, actions slot. */
-import KIcon from './KIcon.astro';
+/** Keeper page head: optional editorial eyebrow code, clean title, one-line hint, actions slot. */
 interface Props {
   title: string;
-  icon: string;
+  code?: string;
+  icon?: string;
   hint?: string;
 }
-const { title, icon, hint } = Astro.props;
+const { title, code, hint } = Astro.props;
 ---
 
 <div class="k-head">
   <div class="k-head__text">
-    <h1 class="k-ticket">
-      <KIcon name={icon} />
-      {title}
-    </h1>
+    {code && <p class="k-eyebrow">{code}</p>}
+    <h1 class="k-h1">{title}</h1>
     {hint && <p>{hint}</p>}
   </div>
   {Astro.slots.has('default') && (

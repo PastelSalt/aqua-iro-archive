@@ -10,13 +10,15 @@ export const prerender = false;
 
 <Keeper title="Archive insights" active="/keeper/insights">
   <PageHead
+    code="KPR.05 — ARCHIVE INSIGHTS"
     title="Archive insights"
     icon="sparkle"
     hint="What people do on the site: what they play, open, search and choose, how Talk and the tour go, and how fast the pages are."
   >
     <div data-range></div>
   </PageHead>
-  <div class="k-kpis k-kpis--navy" data-totals></div>
+  <div class="k-metrics k-metrics--4" data-totals></div>
+  <div class="k-insights-bar" data-filter-bar hidden></div>
   <div style="display:grid;gap:14px" data-groups></div>
 </Keeper>
 
@@ -42,8 +44,13 @@ export const prerender = false;
     totals: Record<string, number>;
   };
   const totals = document.querySelector<HTMLElement>('[data-totals]')!;
+  const filterBar = document.querySelector<HTMLElement>('[data-filter-bar]')!;
   const groups = document.querySelector<HTMLElement>('[data-groups]')!;
   let range = '30d';
+  let activeGroup = 'all';
+  let showEmpty = false;
+  let lastData: Res | null = null;
+
   document.querySelector('[data-range]')!.replaceWith(
     segmented(
       'ins-range',
@@ -62,16 +69,93 @@ export const prerender = false;
       'Period',
     ),
   );
+
+  const hasRows = (c: Card) => c.rows.some((r) => r.value > 0);
+
+  function renderGroups() {
+    if (!lastData) return;
+    const allGroups = lastData.groups;
+    const totalNonEmpty = allGroups.reduce((n, g) => n + g.cards.filter(hasRows).length, 0);
+    const tabOpts: [string, string][] = [
+      ['all', `All (${totalNonEmpty})`],
+      ...allGroups.map((g): [string, string] => [g.title, `${g.title} (${g.cards.filter(hasRows).length})`]),
+    ];
+    if (activeGroup !== 'all' && !allGroups.some((g) => g.title === activeGroup)) activeGroup = 'all';
+    filterBar.hidden = false;
+    filterBar.replaceChildren(
+      segmented(
+        'ins-group',
+        tabOpts,
+        activeGroup,
+        (v) => {
+          activeGroup = v;
+          renderGroups();
+        },
+        'Insight group',
+      ),
+      h('label', { class: 'k-check' }, [
+        h('input', {
+          type: 'checkbox',
+          checked: showEmpty,
+          onchange: (e: Event) => {
+            showEmpty = (e.target as HTMLInputElement).checked;
+            renderGroups();
+          },
+        }),
+        h('span', { text: 'Show empty cards' }),
+      ]),
+    );
+
+    const visibleGroups =
+      activeGroup === 'all' ? allGroups : allGroups.filter((g) => g.title === activeGroup);
+    const nodes: Node[] = [];
+    for (const g of visibleGroups) {
+      const shown = showEmpty ? g.cards : g.cards.filter(hasRows);
+      const hiddenCount = g.cards.length - shown.length;
+      if (!shown.length && hiddenCount === g.cards.length && activeGroup === 'all') continue;
+      nodes.push(groupTitle(g.title));
+      if (shown.length) {
+        nodes.push(
+          h(
+            'div',
+            { class: 'k-grid' },
+            shown.map((c) =>
+              statCard(
+                c.title,
+                c.icon,
+                barList(c.rows, { tone: c.tone, limit: 6, expandable: true }),
+                c.hint,
+              ),
+            ),
+          ),
+        );
+      }
+      if (hiddenCount > 0) {
+        nodes.push(
+          h('p', {
+            class: 'k-hint',
+            text: `${hiddenCount} ${hiddenCount === 1 ? 'card has' : 'cards have'} no activity in this period.`,
+          }),
+        );
+      }
+    }
+    groups.replaceChildren(
+      ...(nodes.length ? nodes : [stateBox('No recorded activity in this period yet.', { kind: 'empty' })]),
+    );
+  }
+
   async function load() {
     groups.setAttribute('aria-busy', 'true');
     try {
       const r = await getJSON<Res>(`/api/admin/insights?range=${range}`);
       if (!r.configured) {
         totals.replaceChildren();
+        filterBar.hidden = true;
         groups.replaceChildren(stateBox('Insights are off.'));
         return;
       }
       if (r.error) throw new Error(`The insights could not load (${r.error}).`);
+      lastData = r;
       const t = r.totals;
       totals.replaceChildren(
         kpi({
@@ -99,19 +183,9 @@ export const prerender = false;
           sub: `undo used ${num(t.undo ?? 0)}× on the board`,
         }),
       );
-      groups.replaceChildren(
-        ...r.groups.flatMap((g) => [
-          groupTitle(g.title),
-          h(
-            'div',
-            { class: 'k-grid' },
-            g.cards.map((c) =>
-              statCard(c.title, c.icon, barList(c.rows, { tone: c.tone, limit: 25 }), c.hint),
-            ),
-          ),
-        ]),
-      );
+      renderGroups();
     } catch (e) {
+      filterBar.hidden = true;
       groups.replaceChildren(stateBox((e as Error).message, { kind: 'error', retry: load }));
     } finally {
       groups.removeAttribute('aria-busy');

@@ -177,18 +177,27 @@ export function kpi(o: {
   sub?: string;
   now?: number;
   before?: number | null;
+  /** flip delta color when a decrease is good (e.g. bounce rate) */
+  invert?: boolean;
+  /** quiet pill shown in the label row */
+  badge?: string;
   /** how the number is counted, shown on hover */
   hint?: string;
 }) {
   const c = o.now !== undefined ? change(o.now, o.before) : null;
+  const dir = c && o.invert ? (c.dir === 'up' ? 'down' : c.dir === 'down' ? 'up' : 'flat') : c?.dir;
   return h('div', { class: 'k-kpi', ...(o.hint ? { title: o.hint } : {}) }, [
-    h('p', { class: 'k-kpi__label' }, [icon(o.icon), h('span', { text: o.label })]),
+    h('p', { class: 'k-kpi__label' }, [
+      icon(o.icon),
+      h('span', { text: o.label }),
+      o.badge ? h('span', { class: 'k-pill k-kpi__badge', text: o.badge }) : null,
+    ]),
     h('p', { class: 'k-kpi__value', text: o.value }),
     o.sub || c
       ? h('p', { class: 'k-kpi__sub' }, [
           c
             ? h('span', {
-                class: `k-change k-change--${c.dir}`,
+                class: `k-change k-change--${dir}`,
                 text: c.text,
                 title: 'Compared with the previous period',
               })
@@ -200,80 +209,194 @@ export function kpi(o: {
 }
 
 export type BarRow = { label: string; value: number; display?: string; hint?: string };
-/** Ranked horizontal bars: rank · label · value, with a filled track. */
+/** Ranked horizontal bars: rank · label · value (% share), with a filled track and optional expand toggle. */
 export function barList(
   rows: BarRow[],
-  o: { tone?: 'pink' | 'navy' | 'teal'; empty?: string; limit?: number } = {},
+  o: {
+    tone?: 'pink' | 'navy' | 'teal' | 'lav';
+    empty?: string;
+    limit?: number;
+    total?: number;
+    expandable?: boolean;
+  } = {},
 ) {
-  const list = rows.filter((r) => r.value > 0).slice(0, o.limit ?? 10);
-  if (!list.length) return stateBox(o.empty ?? 'No data yet.', { small: true });
-  const max = Math.max(1, ...list.map((r) => r.value));
-  return h(
-    'ol',
-    { class: `k-bars${o.tone && o.tone !== 'pink' ? ` k-bars--${o.tone}` : ''}` },
-    list.map((r, i) =>
-      h('li', { class: 'k-bars__row' }, [
-        h('span', { class: 'k-bars__rank', text: String(i + 1), 'aria-hidden': 'true' }),
-        h('span', { class: 'k-bars__label', title: r.label }, [
-          r.label,
-          r.hint ? h('small', { text: r.hint }) : null,
-        ]),
-        h('span', { class: 'k-bars__value', text: r.display ?? num(r.value) }),
-        h('span', { class: 'k-bars__track', 'aria-hidden': 'true' }, [
-          h('span', { class: 'k-bars__fill', style: `width:${Math.max(2, (r.value / max) * 100)}%` }),
-        ]),
-      ]),
-    ),
-  );
+  const all = rows.filter((r) => r.value > 0);
+  if (!all.length) return stateBox(o.empty ?? 'No data yet.', { small: true });
+  const limit = o.limit ?? 10;
+  const max = Math.max(1, ...all.map((r) => r.value));
+  const cls = `k-bars${o.tone && o.tone !== 'pink' ? ` k-bars--${o.tone}` : ''}`;
+
+  const renderOl = (expanded: boolean) => {
+    const list = expanded ? all : all.slice(0, limit);
+    return h(
+      'ol',
+      { class: cls },
+      list.map((r, i) => {
+        const pctShare = o.total && o.total > 0 ? Math.round((r.value / o.total) * 100) : null;
+        return h('li', { class: 'k-bars__row' }, [
+          h('span', {
+            class: 'k-bars__fill',
+            style: `width:${Math.max(2, (r.value / max) * 100)}%`,
+            'aria-hidden': 'true',
+          }),
+          h('span', { class: 'k-bars__rank', text: String(i + 1), 'aria-hidden': 'true' }),
+          h('span', { class: 'k-bars__label', title: r.hint ? `${r.label} (${r.hint})` : r.label }, [
+            r.label,
+            r.hint ? h('small', { text: r.hint }) : null,
+          ]),
+          h('span', { class: 'k-bars__value' }, [
+            r.display ?? num(r.value),
+            pctShare !== null
+              ? h('span', { class: 'k-bars__pct', text: `${pctShare === 0 ? '<1' : pctShare}%` })
+              : null,
+          ]),
+        ]);
+      }),
+    );
+  };
+
+  if (!o.expandable || all.length <= limit) return renderOl(false);
+
+  let expanded = false;
+  const wrap = h('div', { class: 'k-bars-wrap' });
+  const btn = h('button', {
+    type: 'button',
+    class: 'k-bars__toggle',
+    text: `Show all ${num(all.length)}`,
+    onclick: () => {
+      expanded = !expanded;
+      btn.textContent = expanded ? `Show top ${limit}` : `Show all ${num(all.length)}`;
+      wrap.replaceChild(renderOl(expanded), wrap.firstChild!);
+    },
+  });
+  wrap.append(renderOl(false), btn);
+  return wrap;
 }
 
 /** A card with an icon heading, an optional hint, and a body. */
-export const statCard = (title: string, iconName: string, body: Node, hint?: string) =>
-  h('section', { class: 'k-card' }, [
+export const statCard = (title: string, iconName: string, body: Node, hint?: string, cls?: string) =>
+  h('section', { class: cls ? `k-card ${cls}` : 'k-card' }, [
     h('h2', {}, [icon(iconName), h('span', { text: title })]),
     hint ? h('p', { class: 'k-card__sub', text: hint, style: 'margin:-4px 0 10px' }) : null,
     body,
   ]);
 export const groupTitle = (text: string) => h('h3', { class: 'k-group-title' }, [h('span', { text })]);
 
-// ---------------------------------------------------------------- bar chart
+// ---------------------------------------------------------------- charts (shared frame + barChart + lineChart)
 export type Point = { key: string; label: string; long: string; a: number; b: number };
-/**
- * Bars for `a` (light) with `b` (dark) inside, drawn at the box's real width so ticks stay 11 px on every
- * screen. Hover, tap or ←/→ on the focused box shows one period's values. Redraws when the width changes.
- */
-export function barChart(
+type ChartOpts = { aLabel: string; bLabel: string; navy?: boolean; single?: boolean };
+type ColSlot = { col: Element; cx: number; top: number };
+
+function chartText(p: Point, o: ChartOpts) {
+  return o.single
+    ? `${num(p.a)} ${o.aLabel.toLowerCase()}`
+    : `${num(p.a)} ${o.aLabel.toLowerCase()} · ${num(p.b)} ${o.bLabel.toLowerCase()}`;
+}
+
+function mountResponsiveChart(box: HTMLElement, points: Point[], render: () => void) {
+  if (!points.length) {
+    box.replaceChildren(stateBox('No data for this period yet.', { small: true }));
+    return;
+  }
+  render();
+  let lastW = box.clientWidth;
+  const ro = new ResizeObserver(() => {
+    if (!box.isConnected) return ro.disconnect();
+    if (Math.abs(box.clientWidth - lastW) > 30) {
+      lastW = box.clientWidth;
+      render();
+    }
+  });
+  ro.observe(box);
+}
+
+function wireChartTooltip(
   box: HTMLElement,
+  chart: Element,
   points: Point[],
-  o: { aLabel: string; bLabel: string; navy?: boolean },
+  cols: ColSlot[],
+  W: number,
+  H: number,
+  o: ChartOpts,
 ) {
-  const draw = () => {
+  const tip = h('div', { class: 'k-tip', hidden: true, 'aria-live': 'polite' });
+  let active = -1;
+  const show = (i: number) => {
+    if (i < 0 || i >= points.length) return;
+    cols[active]?.col.classList.remove('is-active');
+    active = i;
+    const { col, cx, top } = cols[i]!;
+    col.classList.add('is-active');
+    const p = points[i]!;
+    tip.replaceChildren(h('strong', { text: p.long }), chartText(p, o));
+    tip.hidden = false;
+    const at = cx / W;
+    tip.style.left = `${at * 100}%`;
+    tip.style.top = `${(top / H) * 100}%`;
+    tip.style.translate = `${at < 0.18 ? '-12%' : at > 0.82 ? '-88%' : '-50%'} calc(-100% - 8px)`;
+  };
+  const hide = () => {
+    cols[active]?.col.classList.remove('is-active');
+    active = -1;
+    tip.hidden = true;
+  };
+  chart.addEventListener('pointerover', (e) => {
+    const g = (e.target as Element).closest<SVGGElement>('.k-chart__col');
+    if (g) show(Number(g.dataset.i));
+  });
+  box.onpointerleave = hide;
+  box.onfocus = () => show(active < 0 ? points.length - 1 : active);
+  box.onblur = hide;
+  box.onkeydown = (e) => {
+    if (e.key === 'ArrowLeft') show(Math.max(0, active - 1));
+    else if (e.key === 'ArrowRight') show(Math.min(points.length - 1, active + 1));
+    else return;
+    e.preventDefault();
+  };
+  box.replaceChildren(chart, tip);
+}
+
+function chartGrid(W: number, padL: number, padR: number, max: number, y: (v: number) => number) {
+  const nodes: Node[] = [];
+  for (const f of [0.5, 1]) {
+    nodes.push(s('line', { x1: padL, x2: W - padR, y1: y(max * f), y2: y(max * f), class: 'k-chart__grid' }));
+    nodes.push(
+      sText(
+        { x: padL - 8, y: y(max * f) + 4, 'text-anchor': 'end', class: 'k-chart__tick' },
+        numCompact(Math.round(max * f)),
+      ),
+    );
+  }
+  nodes.push(s('line', { x1: padL, x2: W - padR, y1: y(0), y2: y(0), class: 'k-chart__axis' }));
+  nodes.push(sText({ x: padL - 8, y: y(0) + 4, 'text-anchor': 'end', class: 'k-chart__tick' }, '0'));
+  return nodes;
+}
+
+/**
+ * Grouped side-by-side bars (or single bars when `o.single`) for discrete daily counts like Notes & reports.
+ */
+export function barChart(box: HTMLElement, points: Point[], o: ChartOpts) {
+  mountResponsiveChart(box, points, () => {
     const W = Math.max(300, Math.round(box.clientWidth || 720));
-    const H = W < 480 ? 190 : 230;
+    const H = W < 480 ? 190 : 220;
     const padL = 40;
     const padB = 26;
-    const padT = 10;
-    const max = Math.max(1, ...points.map((p) => p.a));
+    const padT = 12;
+    const max = Math.max(1, ...points.map((p) => (o.single ? p.a : Math.max(p.a, p.b))));
+    const peakVal = Math.max(0, ...points.map((p) => p.a));
     const step = (W - padL) / Math.max(1, points.length);
-    const barW = Math.max(3, Math.min(34, step * 0.68));
+    const gap = o.single ? 0 : 2;
+    const barW = Math.max(2, Math.min(18, (step * 0.72 - gap) / (o.single ? 1 : 2)));
+    const groupW = o.single ? barW : barW * 2 + gap;
     const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
     const every = Math.max(1, Math.ceil(points.length / (W < 480 ? 5 : 10)));
-    const nodes: Node[] = [];
-    for (const f of [0.5, 1]) {
-      nodes.push(s('line', { x1: padL, x2: W, y1: y(max * f), y2: y(max * f), class: 'k-chart__grid' }));
-      nodes.push(
-        sText(
-          { x: padL - 8, y: y(max * f) + 4, 'text-anchor': 'end', class: 'k-chart__tick' },
-          numCompact(Math.round(max * f)),
-        ),
-      );
-    }
-    nodes.push(s('line', { x1: padL, x2: W, y1: y(0), y2: y(0), class: 'k-chart__axis' }));
-    nodes.push(sText({ x: padL - 8, y: y(0) + 4, 'text-anchor': 'end', class: 'k-chart__tick' }, '0'));
-    const cols = points.map((p, i) => {
-      const x = padL + i * step + (step - barW) / 2;
+    const nodes = chartGrid(W, padL, 0, max, y);
+
+    const cols: ColSlot[] = points.map((p, i) => {
+      const x0 = padL + i * step + (step - groupW) / 2;
       const title = s('title');
-      title.textContent = `${p.long}: ${num(p.a)} ${o.aLabel.toLowerCase()} · ${num(p.b)} ${o.bLabel.toLowerCase()}`;
+      title.textContent = `${p.long}: ${chartText(p, o)}`;
+      const isPeak = peakVal > 0 && p.a === peakVal;
       const col = s('g', { class: 'k-chart__col', 'data-i': i }, [
         title,
         s('rect', {
@@ -281,25 +404,29 @@ export function barChart(
           y: padT,
           width: step,
           height: H - padT - padB,
-          rx: 6,
+          rx: 4,
           class: 'k-chart__bg',
         }),
         s('rect', {
-          x,
+          x: x0,
           y: y(p.a),
           width: barW,
           height: Math.max(0, y(0) - y(p.a)),
-          rx: 3,
-          class: 'k-chart__bar',
-        }),
-        s('rect', {
-          x: x + barW * 0.2,
-          y: y(p.b),
-          width: barW * 0.6,
-          height: Math.max(0, y(0) - y(p.b)),
           rx: 2,
-          class: 'k-chart__bar k-chart__bar--inner',
+          class: `k-chart__bar${isPeak ? ' k-chart__bar--peak' : ''}`,
         }),
+        ...(o.single
+          ? []
+          : [
+              s('rect', {
+                x: x0 + barW + gap,
+                y: y(p.b),
+                width: barW,
+                height: Math.max(0, y(0) - y(p.b)),
+                rx: 2,
+                class: 'k-chart__bar k-chart__bar--b',
+              }),
+            ]),
         s('rect', { x: padL + i * step, y: 0, width: step, height: H, class: 'k-chart__hit' }),
       ]);
       nodes.push(col);
@@ -316,8 +443,9 @@ export function barChart(
             p.label,
           ),
         );
-      return { col, cx: padL + i * step + step / 2, top: y(p.a) };
+      return { col, cx: padL + i * step + step / 2, top: o.single ? y(p.a) : Math.min(y(p.a), y(p.b)) };
     });
+
     const chart = s(
       'svg',
       {
@@ -326,95 +454,148 @@ export function barChart(
         height: H,
         class: `k-chart${o.navy ? ' k-chart--navy' : ''}`,
         role: 'img',
-        'aria-label': `${o.aLabel} and ${o.bLabel} per period`,
+        'aria-label': o.single ? `${o.aLabel} per period` : `${o.aLabel} and ${o.bLabel} per period`,
       },
       nodes,
     );
-    const tip = h('div', { class: 'k-tip', hidden: true, 'aria-live': 'polite' });
-    let active = -1;
-    const show = (i: number) => {
-      if (i < 0 || i >= points.length) return;
-      cols[active]?.col.classList.remove('is-active');
-      active = i;
-      const { col, cx, top } = cols[i]!;
-      col.classList.add('is-active');
-      const p = points[i]!;
-      tip.replaceChildren(
-        h('strong', { text: p.long }),
-        `${num(p.a)} ${o.aLabel.toLowerCase()} · ${num(p.b)} ${o.bLabel.toLowerCase()}`,
-      );
-      tip.hidden = false;
-      const at = cx / W;
-      tip.style.left = `${at * 100}%`;
-      tip.style.top = `${(top / H) * 100}%`;
-      tip.style.translate = `${at < 0.18 ? '-12%' : at > 0.82 ? '-88%' : '-50%'} calc(-100% - 8px)`;
-    };
-    const hide = () => {
-      cols[active]?.col.classList.remove('is-active');
-      active = -1;
-      tip.hidden = true;
-    };
-    chart.addEventListener('pointerover', (e) => {
-      const g = (e.target as Element).closest<SVGGElement>('.k-chart__col');
-      if (g) show(Number(g.dataset.i));
-    });
-    box.onpointerleave = hide;
-    box.onfocus = () => show(active < 0 ? points.length - 1 : active);
-    box.onblur = hide;
-    box.onkeydown = (e) => {
-      if (e.key === 'ArrowLeft') show(Math.max(0, active - 1));
-      else if (e.key === 'ArrowRight') show(Math.min(points.length - 1, active + 1));
-      else return;
-      e.preventDefault();
-    };
-    box.replaceChildren(chart, tip);
-  };
-  if (!points.length) {
-    box.replaceChildren(stateBox('No data for this period yet.', { small: true }));
-    return;
-  }
-  draw();
-  let lastW = box.clientWidth;
-  const ro = new ResizeObserver(() => {
-    if (!box.isConnected) return ro.disconnect();
-    if (Math.abs(box.clientWidth - lastW) > 30) {
-      lastW = box.clientWidth;
-      draw();
-    }
+    wireChartTooltip(box, chart, points, cols, W, H, o);
   });
-  ro.observe(box);
+}
+
+let chartSeq = 0;
+
+/**
+ * Clean SVG line/area chart for continuous time-series traffic (`Page views & visitors` or `Visits`).
+ */
+export function lineChart(box: HTMLElement, points: Point[], o: ChartOpts) {
+  mountResponsiveChart(box, points, () => {
+    const W = Math.max(300, Math.round(box.clientWidth || 720));
+    const H = W < 480 ? 190 : 230;
+    const padL = 40;
+    const padR = 10;
+    const padT = 14;
+    const padB = 26;
+    const innerW = W - padL - padR;
+    const max = Math.max(1, ...points.map((p) => (o.single ? p.a : Math.max(p.a, p.b))));
+    const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
+    const xAt = (i: number) =>
+      points.length === 1 ? padL + innerW / 2 : padL + (i / (points.length - 1)) * innerW;
+    const every = Math.max(1, Math.ceil(points.length / (W < 480 ? 5 : 10)));
+    const gradId = `k-area-${++chartSeq}`;
+    const nodes: Node[] = [
+      s('defs', {}, [
+        s('linearGradient', { id: gradId, x1: '0', y1: '0', x2: '0', y2: '1' }, [
+          s('stop', { offset: '0%', 'stop-color': '#7fd9f2', 'stop-opacity': '0.26' }),
+          s('stop', { offset: '60%', 'stop-color': '#cdb8ea', 'stop-opacity': '0.08' }),
+          s('stop', { offset: '100%', 'stop-color': '#fffbfe', 'stop-opacity': '0' }),
+        ]),
+      ]),
+      ...chartGrid(W, padL, padR, max, y),
+    ];
+
+    const ptsA = points.map((p, i) => `${xAt(i).toFixed(1)},${y(p.a).toFixed(1)}`);
+    const areaD = `M ${xAt(0).toFixed(1)},${y(0).toFixed(1)} L ${ptsA.join(' L ')} L ${xAt(points.length - 1).toFixed(1)},${y(0).toFixed(1)} Z`;
+    nodes.push(s('path', { d: areaD, fill: `url(#${gradId})`, class: 'k-line__area' }));
+    nodes.push(s('path', { d: `M ${ptsA.join(' L ')}`, class: 'k-line__a' }));
+
+    if (!o.single) {
+      const ptsB = points.map((p, i) => `${xAt(i).toFixed(1)},${y(p.b).toFixed(1)}`);
+      nodes.push(s('path', { d: `M ${ptsB.join(' L ')}`, class: 'k-line__b' }));
+    }
+
+    const hitW = points.length === 1 ? innerW : innerW / (points.length - 1);
+    const cols: ColSlot[] = points.map((p, i) => {
+      const cx = xAt(i);
+      const title = s('title');
+      title.textContent = `${p.long}: ${chartText(p, o)}`;
+      const col = s('g', { class: 'k-chart__col', 'data-i': i }, [
+        title,
+        s('line', { x1: cx, x2: cx, y1: padT, y2: y(0), class: 'k-line__cursor' }),
+        s('circle', { cx, cy: y(p.a), r: 4, class: 'k-line__dot k-line__dot--a' }),
+        ...(o.single ? [] : [s('circle', { cx, cy: y(p.b), r: 3.5, class: 'k-line__dot k-line__dot--b' })]),
+        s('rect', { x: cx - hitW / 2, y: 0, width: hitW, height: H, class: 'k-chart__hit' }),
+      ]);
+      nodes.push(col);
+      const last = i === points.length - 1;
+      if ((points.length - 1 - i) % every === 0)
+        nodes.push(
+          sText(
+            {
+              x: last ? W - padR : i === 0 ? padL : cx,
+              y: H - 6,
+              'text-anchor': last ? 'end' : i === 0 ? 'start' : 'middle',
+              class: 'k-chart__tick',
+            },
+            p.label,
+          ),
+        );
+      return { col, cx, top: o.single ? y(p.a) : Math.min(y(p.a), y(p.b)) };
+    });
+
+    const chart = s(
+      'svg',
+      {
+        viewBox: `0 0 ${W} ${H}`,
+        width: W,
+        height: H,
+        class: 'k-chart k-chart--line',
+        role: 'img',
+        'aria-label': o.single ? `${o.aLabel} per period` : `${o.aLabel} and ${o.bLabel} per period`,
+      },
+      nodes,
+    );
+    wireChartTooltip(box, chart, points, cols, W, H, o);
+  });
 }
 
 // ---------------------------------------------------------------- 7 × 24 grid
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-/** Busiest hours and days: rows = weekdays, columns = hours (keeper time). */
+const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first, matching the Keeper's week rule
+const HOUR_LABELS: Record<number, string> = { 0: '12a', 6: '6a', 12: '12p', 18: '6p' };
+/** Busiest hours and days: rows = weekdays (Mon–Sun), columns = hours (keeper time). */
 export function heatGrid(grid: number[][]) {
   const max = Math.max(1, ...grid.flat());
-  let peak = { d: 0, hr: 0, v: -1 };
-  grid.forEach((row, d) => row.forEach((v, hr) => v > peak.v && (peak = { d, hr, v })));
+  let peak = { d: 1, hr: 0, v: -1 };
+  for (const d of DAY_ORDER) {
+    (grid[d] ?? []).forEach((v, hr) => {
+      if (v > peak.v) peak = { d, hr, v };
+    });
+  }
   const cells: Node[] = [
     h('span'),
-    ...Array.from({ length: 24 }, (_, hr) => h('span', { text: hr % 6 === 0 ? String(hr) : '' })),
+    ...Array.from({ length: 24 }, (_, hr) => h('span', { text: HOUR_LABELS[hr] ?? '' })),
   ];
-  grid.forEach((row, d) => {
+  for (const d of DAY_ORDER) {
+    const row = grid[d] ?? Array<number>(24).fill(0);
     cells.push(h('span', { text: DAYS[d]! }));
     row.forEach((v, hr) =>
       cells.push(
         h('i', {
           style: `--v:${(v / max).toFixed(2)}`,
-          title: `${DAYS[d]} ${hr}:00–${hr}:59 · ${num(v)} visits`,
+          title: `${DAYS[d]} ${String(hr).padStart(2, '0')}:00–${String(hr).padStart(2, '0')}:59 · ${num(v)} visits`,
         }),
       ),
     );
-  });
+  }
   return h('div', {}, [
-    h('div', { class: 'k-heat', role: 'img', 'aria-label': 'Visits by weekday and hour' }, cells),
-    peak.v > 0
-      ? h('p', {
-          class: 'k-chart-note',
-          text: `Busiest: ${DAYS[peak.d]} ${peak.hr}:00 (${num(peak.v)} visits)`,
-        })
-      : null,
+    h(
+      'div',
+      { class: 'k-heat', role: 'img', 'aria-label': 'Visits by weekday and hour (Monday to Sunday)' },
+      cells,
+    ),
+    h('div', { class: 'k-heat-foot' }, [
+      peak.v > 0
+        ? h('p', {
+            class: 'k-chart-note',
+            text: `Busiest: ${DAYS[peak.d]} ${String(peak.hr).padStart(2, '0')}:00 (${num(peak.v)} visits)`,
+          })
+        : h('p', { class: 'k-chart-note', text: 'No visits in this period yet.' }),
+      h('span', { class: 'k-heat-scale', 'aria-hidden': 'true' }, [
+        'Less',
+        ...[0, 0.25, 0.5, 0.75, 1].map((v) => h('i', { style: `--v:${v}` })),
+        'More',
+      ]),
+    ]),
   ]);
 }
 

@@ -8,16 +8,18 @@ import Keeper from '../../layouts/Keeper.astro';
 import PageHead from '../../components/keeper/PageHead.astro';
 import KIcon from '../../components/keeper/KIcon.astro';
 import { dbTx } from '../../server/db/pool';
-import { queue } from '../../server/board/moderation';
+import { attention, queue } from '../../server/board/moderation';
 import { dateTime, ago, STATUS_LABEL, REASON_LABEL, heldReason } from '../../lib/keeper-format';
 export const prerender = false;
 const tab = Astro.url.searchParams.get('tab') === 'held' ? 'held' : 'reported';
-const items = await queue(dbTx() as never, tab);
+const db = dbTx();
+const [items, counts] = await Promise.all([queue(db as never, tab), attention(db as never)]);
 const REASON = ['Spam', 'Hate', 'Sexual', 'Personal info', 'Impersonation', 'Off-topic', 'Other'];
 ---
 
 <Keeper title="Queue" active="/keeper/queue">
   <PageHead
+    code="KPR.01 — QUEUE"
     title="Queue"
     icon="tray"
     hint={
@@ -28,10 +30,10 @@ const REASON = ['Spam', 'Hate', 'Sexual', 'Personal info', 'Impersonation', 'Off
   >
     <nav class="k-seg" aria-label="Queue tabs">
       <a href="/keeper/queue" aria-current={tab === 'reported' ? 'page' : undefined}>
-        Reported
+        Reported ({counts.reported})
       </a>
       <a href="/keeper/queue?tab=held" aria-current={tab === 'held' ? 'page' : undefined}>
-        Held
+        Held ({counts.held})
       </a>
     </nav>
   </PageHead>

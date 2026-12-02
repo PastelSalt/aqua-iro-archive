@@ -25,7 +25,7 @@ const NAV: {
   label?: string;
   items: { href: string; text: string; icon: string; badge?: number; danger?: boolean }[];
 }[] = [
-  { items: [{ href: '/keeper', text: 'Dashboard', icon: 'gauge' }] },
+  { label: 'Overview', items: [{ href: '/keeper', text: 'Dashboard', icon: 'gauge' }] },
   {
     label: 'Board',
     items: [
@@ -40,7 +40,7 @@ const NAV: {
     ],
   },
   {
-    label: 'Site',
+    label: 'Analytics',
     items: [
       { href: '/keeper/visitors', text: 'Visitors', icon: 'chart-bar' },
       { href: '/keeper/insights', text: 'Archive insights', icon: 'sparkle' },
@@ -50,11 +50,17 @@ const NAV: {
     label: 'Records',
     items: [
       { href: '/keeper/audit', text: 'Audit log', icon: 'scroll' },
-      { href: '/keeper/errors', text: 'Errors', icon: 'bug', badge: counts?.errors24 ?? 0, danger: true },
+      {
+        href: (counts?.errors24 ?? 0) > 0 ? '/keeper/errors?since=24h' : '/keeper/errors',
+        text: 'Errors',
+        icon: 'bug',
+        badge: counts?.errors24 ?? 0,
+        danger: true,
+      },
     ],
   },
   {
-    label: 'Account',
+    label: 'System',
     items: [
       { href: '/keeper/settings', text: 'Settings', icon: 'gear' },
       { href: '/keeper/account', text: 'My account', icon: 'user-circle' },
@@ -83,77 +89,91 @@ const NAV: {
         <a class="k-skip" href="#main">
           Skip to content
         </a>
-        <header class="k-top">
-          <button
-            type="button"
-            class="k-btn k-btn--sm k-menu-btn"
-            aria-controls="k-side"
-            aria-expanded="false"
-            data-menu
-          >
-            <KIcon name="list" />
-            <span class="k-sr">Menu</span>
-          </button>
-          <a class="k-brand" href="/keeper">
-            <KIcon name="anchor" />
-            <b>KEEPER</b>
-            <small>Aqua Iro Archive</small>
-          </a>
-          <div class="k-top__right">
-            <span class="k-live" data-live hidden title="Visitors on the site in the last 5 minutes">
-              <i />
-              <b data-live-n>0</b>
-              <span>on the site now</span>
-            </span>
-            {admin && (
-              <span class="k-user" title={admin.email}>
-                <span class="k-user__avatar" aria-hidden="true">
-                  {admin.email.slice(0, 1).toUpperCase()}
-                </span>
-                <span>Keeper</span>
-                {admin.twoFactorEnabled && <span class="k-pill k-pill--ok">2FA on</span>}
+        <div class="k-shell">
+          <aside class="k-rail" id="k-side" aria-label="Keeper">
+            <a class="k-brand" href="/keeper">
+              <KIcon name="anchor" />
+              <span>
+                <b>Keeper</b>
+                <small>Aqua Iro Archive</small>
               </span>
-            )}
-            <a class="k-btn k-btn--sm" href="/" target="_blank" rel="noopener">
-              <KIcon name="arrow-square-out" />
-              <span>View site</span>
             </a>
-            <button type="button" class="k-btn k-btn--sm" data-signout>
-              <KIcon name="sign-out" />
-              <span>Sign out</span>
-            </button>
-          </div>
-        </header>
-        <div class="k-frame">
-          <nav class="k-side" id="k-side" aria-label="Keeper">
-            {NAV.map((g) => (
-              <div class="k-side__group">
-                {g.label && <p class="k-side__label">{g.label}</p>}
-                <ul>
-                  {g.items.map((i) => (
-                    <li>
-                      <a href={i.href} aria-current={active === i.href ? 'page' : undefined}>
-                        <KIcon name={i.icon} />
-                        <span>{i.text}</span>
-                        {!!i.badge && (
-                          <span
-                            class:list={['k-badge', i.danger && 'k-badge--danger']}
-                            aria-label={`${i.badge} waiting`}
-                          >
-                            {i.badge}
-                          </span>
-                        )}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+            <nav class="k-rail__nav" aria-label="Primary">
+              {NAV.map((g) => (
+                <div class="k-rail__group">
+                  {g.label && <p class="k-rail__label">{g.label}</p>}
+                  <ul>
+                    {g.items.map((i) => (
+                      <li>
+                        <a href={i.href} aria-current={active === i.href.split('?')[0] ? 'page' : undefined}>
+                          <KIcon name={i.icon} />
+                          <span>{i.text}</span>
+                          {!!i.badge && (
+                            <span
+                              class:list={['k-badge', i.danger && 'k-badge--danger']}
+                              aria-label={`${i.badge} waiting`}
+                            >
+                              {i.badge}
+                            </span>
+                          )}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+            <div class="k-rail__foot">
+              {admin && (
+                <div class="k-user" title={admin.email}>
+                  <span class="k-user__avatar" aria-hidden="true">
+                    {admin.email.slice(0, 1).toUpperCase()}
+                  </span>
+                  <div class="k-user__meta">
+                    <b>Keeper</b>
+                    <small>{admin.email}</small>
+                  </div>
+                  {admin.twoFactorEnabled && <span class="k-pill k-pill--ok">2FA</span>}
+                </div>
+              )}
+              <div class="k-rail__actions">
+                <a class="k-btn k-btn--sm" href="/" target="_blank" rel="noopener">
+                  <KIcon name="arrow-square-out" />
+                  <span>View site</span>
+                </a>
+                <button type="button" class="k-btn k-btn--sm" data-signout>
+                  <KIcon name="sign-out" />
+                  <span>Sign out</span>
+                </button>
               </div>
-            ))}
-          </nav>
+            </div>
+          </aside>
           <div class="k-scrim" data-scrim aria-hidden="true" />
-          <main class="k-main" id="main" tabindex="-1">
-            <slot />
-          </main>
+          <div class="k-workspace">
+            <header class="k-top">
+              <button
+                type="button"
+                class="k-btn k-btn--sm k-menu-btn"
+                aria-controls="k-side"
+                aria-expanded="false"
+                data-menu
+              >
+                <KIcon name="list" />
+                <span class="k-sr">Menu</span>
+              </button>
+              <span class="k-top__title">{title}</span>
+              <div class="k-top__right">
+                <span class="k-live" data-live hidden title="Visitors on the site in the last 5 minutes">
+                  <i />
+                  <b data-live-n>0</b>
+                  <span>online</span>
+                </span>
+              </div>
+            </header>
+            <main class="k-main" id="main" tabindex="-1">
+              <slot />
+            </main>
+          </div>
         </div>
       </>
     )}
