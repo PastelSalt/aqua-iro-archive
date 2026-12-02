@@ -12,6 +12,9 @@ export default defineConfig({
   adapter: vercel({
     // Vercel image optimizer stays OFF (Hobby: 5K transforms/mo). Astro + sharp handle images at build.
     maxDuration: 30,
+    webAnalytics: {
+      enabled: true,
+    },
   }),
   integrations: [
     preact(),

@@ -48,6 +48,7 @@
     "@neondatabase/serverless": "1.2.0",
     "@phosphor-icons/core": "2.1.1",
     "@preact/signals": "2.11.3",
+    "@vercel/analytics": "^2.0.1",
     "@vercel/functions": "3.9.11",
     "astro": "7.3.8",
     "better-auth": "1.7.7",
