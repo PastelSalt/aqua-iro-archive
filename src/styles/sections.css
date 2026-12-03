@@ -250,6 +250,7 @@ html[data-motion='on'] .hero-circle__ring {
   font: 700 12px/1 var(--font-jp-round);
   color: var(--navy);
   cursor: pointer;
+  white-space: nowrap;
   max-width: 158px;
   text-overflow: ellipsis;
 }
@@ -803,14 +804,39 @@ html[data-motion='off'] .faq__item summary::after {
   .home-hero {
     grid-template-columns: 1fr;
     grid-template-areas: 'copy' 'stage' 'dialog' 'reel';
-    padding-top: 116px;
+    padding-top: 86px;
+    gap: var(--s-4);
     min-height: 0;
+  }
+  .home-hero .poem {
+    margin-top: var(--s-4);
+  }
+  .home-hero .voyage {
+    margin-top: var(--s-5);
   }
   .home-hero__cat {
     display: none;
   }
+  .home-hero__stage {
+    padding-bottom: 52px;
+  }
   .hero-circle {
-    width: min(82vw, 420px);
+    width: min(62vw, 270px);
+  }
+  .hero-outfit {
+    left: 50%;
+    top: calc(100% + 10px);
+    bottom: auto;
+    translate: -50% 0;
+    rotate: 0deg;
+    max-width: calc(100vw - 2 * var(--gutter));
+  }
+  .hero-outfit select {
+    max-width: min(210px, 56vw);
+    min-height: 40px;
+  }
+  .home-hero__dialog {
+    margin-top: var(--s-3);
   }
 
   .home-hero__reel {
@@ -1603,6 +1629,7 @@ html[data-motion='on'] .record__disc {
   border-radius: 24px;
   background: rgb(255 251 254 / 0.9);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: var(--sh-1);
 }
 .disco-tabs {
@@ -2088,6 +2115,7 @@ html[data-motion='on'] .jacket__link:hover .jacket__disc {
   border-radius: 24px;
   background: rgb(255 251 254 / 0.92);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: var(--sh-1);
 }
 .stream-controls__row {
@@ -2758,6 +2786,7 @@ html[data-motion='on'] .lighthouse__beam {
   border-radius: 22px;
   background: rgb(255 251 254 / 0.92);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   box-shadow: var(--sh-1);
 }
 .ribbon-tab {
@@ -3879,4 +3908,41 @@ body.has-modal .board-fab {
 .scroll-btn:disabled {
   opacity: 0.35;
   cursor: default;
+}
+
+/* ================= Mobile iOS / Chrome Ergonomics (MOBILE-IOS-CHROME-PLAN) ================= */
+@media (max-width: 760px), (pointer: coarse) {
+  :is(
+    .board-composer__ta,
+    .board__find input,
+    .report-pop__why,
+    .search input,
+    .select select,
+    .hero-outfit select
+  ) {
+    font-size: max(16px, 1rem);
+  }
+  .board__find input,
+  .board-composer__collapse,
+  .search input,
+  .select select,
+  .record__label .btn,
+  .talk__goto,
+  .film__bgm,
+  .ribbon-tab {
+    min-height: 44px;
+  }
+  .outfit-icon,
+  .scroll-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .note__flag {
+    width: 40px;
+    height: 40px;
+    margin: -6px -6px -6px 0;
+  }
+  .note__undo {
+    min-height: 36px;
+  }
 }

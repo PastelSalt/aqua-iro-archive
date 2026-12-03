@@ -151,6 +151,7 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
   // ---------- report modal + inline composer + sticky CTA ----------
   const [composeExpanded, setComposeExpanded] = useState(false);
   const [showFab, setShowFab] = useState(false);
+  const boardSectionRef = useRef<HTMLElement>(null);
   const composeBarRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const reportDlg = useRef<HTMLDialogElement>(null);
@@ -196,16 +197,35 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
       return;
     }
     const bar = composeBarRef.current;
-    if (!bar || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(
+    const section = boardSectionRef.current;
+    if (!bar || !section || typeof IntersectionObserver === 'undefined') return;
+    let pastComposer = false;
+    let boardVisible = true;
+    const sync = () => setShowFab(pastComposer && boardVisible);
+    const barIo = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
-        if (entry) setShowFab(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+        if (!entry) return;
+        pastComposer = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+        sync();
       },
       { threshold: 0, rootMargin: '-24px 0px 0px 0px' },
     );
-    io.observe(bar);
-    return () => io.disconnect();
+    const secIo = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        boardVisible = entry.isIntersecting;
+        sync();
+      },
+      { threshold: 0, rootMargin: '0px 0px -100px 0px' },
+    );
+    barIo.observe(bar);
+    secIo.observe(section);
+    return () => {
+      barIo.disconnect();
+      secIo.disconnect();
+    };
   }, [paused]);
 
   async function fetchPage(c: number | null) {
@@ -444,7 +464,7 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
   return (
     <div class="board-app">
       {/* ---------------- board ---------------- */}
-      <section class="board" aria-labelledby="board-title">
+      <section class="board" ref={boardSectionRef} aria-labelledby="board-title">
         <div class="board__head">
           <div class="board__title-wrap">
             <h2 id="board-title" class="ribbon">

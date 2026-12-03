@@ -37,12 +37,11 @@ import { PORTFOLIO, SISTER_SITES } from '../../lib/site';
           />
           <span class="maker-card__go">
             <span data-l="ja" lang="ja">
-              ほかの作品を見る
+              {'ほかの作品を見る\u00A0↗'}
             </span>
             <span data-l="en" lang="en">
-              See more work
-            </span>{' '}
-            ↗
+              {'See more work\u00A0↗'}
+            </span>
           </span>
         </a>
       </div>
@@ -95,12 +94,11 @@ import { PORTFOLIO, SISTER_SITES } from '../../lib/site';
                 <b>{s.name}</b>
                 <small>
                   <span data-l="ja" lang="ja">
-                    {s.note.ja}
+                    {`${s.note.ja}\u00A0↗`}
                   </span>
                   <span data-l="en" lang="en">
-                    {s.note.en}
-                  </span>{' '}
-                  ↗
+                    {`${s.note.en}\u00A0↗`}
+                  </span>
                 </small>
               </a>
             </li>
@@ -111,12 +109,11 @@ import { PORTFOLIO, SISTER_SITES } from '../../lib/site';
               <b>{PORTFOLIO.name}</b>
               <small>
                 <span data-l="ja" lang="ja">
-                  制作者のサイト
+                  {'制作者のサイト\u00A0↗'}
                 </span>
                 <span data-l="en" lang="en">
-                  The maker
-                </span>{' '}
-                ↗
+                  {'The maker\u00A0↗'}
+                </span>
               </small>
             </a>
           </li>

@@ -9,6 +9,7 @@
   display: block;
   background: rgb(255 251 254 / 0.92);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border-radius: 0 0 22px 22px;
   padding: 14px 18px 12px;
   box-shadow: 0 8px 24px rgb(59 69 131 / 0.1);
@@ -701,6 +702,7 @@ html[data-motion='on'] .marquee__track {
   z-index: calc(var(--z-drawer) - 1);
   background: rgb(59 69 131 / 0.24);
   backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
 }
 
 /* ================= LOG drawer ================= */
@@ -1312,6 +1314,25 @@ html[data-motion='on'] .dialog-box__cursor {
   color: var(--ink-soft);
   letter-spacing: 0.02em;
 }
+@media (max-width: 600px) {
+  .dialog-box {
+    padding: 24px 18px 14px;
+  }
+  .dialog-box__ctrls {
+    position: relative;
+    top: auto;
+    right: auto;
+    z-index: 2;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .dialog-box__ctrls button {
+    min-height: 36px;
+    padding: 8px 12px;
+  }
+}
 .choices {
   list-style: none;
   display: grid;
@@ -1406,6 +1427,7 @@ html[data-motion='on'] .dialog-box__cursor {
   padding: 8px 10px 8px 8px;
   background: rgb(255 251 254 / 0.94);
   backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-radius: 999px;
   box-shadow: var(--sh-2);
   max-width: min(420px, calc(100vw - 24px));
@@ -2156,4 +2178,22 @@ html[data-motion='on'] .aqua-wait__pose {
 }
 .more-btn .num {
   margin-left: 6px;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .chip {
+    min-height: 44px;
+    padding-block: 8px;
+  }
+  .seg button {
+    min-height: 38px;
+  }
+  [data-topbar].is-docked .topbar__more {
+    min-height: 44px;
+  }
+  .footer nav a,
+  .footer div > ul:not(.sister-cards) a {
+    display: inline-block;
+    padding-block: 5px;
+  }
 }

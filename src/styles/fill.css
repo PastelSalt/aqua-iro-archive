@@ -1347,6 +1347,7 @@ html[data-motion='on'] .js-develop .art-tile:not(.is-dev) img {
   border-radius: 16px;
   background: rgb(255 251 254 / 0.88);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   box-shadow: var(--sh-1);
   max-width: calc(100% - 140px);
   overflow-x: auto;
