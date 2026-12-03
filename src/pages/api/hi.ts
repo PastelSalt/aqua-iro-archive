@@ -69,18 +69,19 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       return dropped('body');
     }
     if ((body as { nt?: unknown } | null)?.nt === 1) return dropped('optout');
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || clientAddress || '';
-    const d = db();
-    const vh = visitorHash(await saltFor(d, localDay()), ip, ua);
     const list = parseBeacon(body, {
       ua,
-      visitorHash: vh,
+      visitorHash: '',
       country: request.headers.get('x-vercel-ip-country'),
       environment: env,
       ownHost: host.split(':')[0] ?? '',
     });
     if (!list.length) return answer(`dropped:empty; env=${env}`);
+    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || clientAddress || '';
+    const d = db();
+    const vh = visitorHash(await saltFor(d, localDay()), ip, ua);
     if (overLimit(vh, list.length)) return dropped('limit');
+    for (const row of list) row.visitorHash = vh;
     await insertEvents(d, list);
     return answer(`ok:${list.length}; env=${env}`);
   } catch (e) {

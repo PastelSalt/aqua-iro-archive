@@ -14,7 +14,7 @@ export const DEFAULTS = {
   raid_posts_5m: 40,
   max_len: 300,
   max_lines: 6,
-  board_cache_s: 10,
+  board_cache_s: 60,
 } as const;
 export type Settings = {
   -readonly [K in keyof typeof DEFAULTS]: (typeof DEFAULTS)[K] extends boolean ? boolean : number;

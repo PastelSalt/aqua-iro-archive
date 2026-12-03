@@ -5,6 +5,7 @@ import { postNote } from '../../src/server/board/post';
 import { reportNote } from '../../src/server/board/report';
 import {
   approve,
+  boardStats,
   remove,
   restore,
   purge,
@@ -74,5 +75,16 @@ describe('keeper moderation (§11.3)', () => {
     expect((await notesList(db, { q: `#${b.crewNo}` })).map((x) => x.id)).toEqual([b.id]);
     expect((await notesList(db, { q: '100%' })).length).toBe(1);
     expect((await notesList(db, { q: '%' })).length).toBe(1);
+  });
+  it('boardStats aggregates 30-day note and report series without losing counts', async () => {
+    const a = await post('visible note', '9.1.1.1');
+    await post('中の人の話', '9.1.1.2');
+    await reportNote({ messageId: a.id, reason: 'spam', turnstileToken: 'ok' }, deps(db, '9.1.1.3'));
+    const stats = await boardStats(db, 30);
+    expect(stats.held).toBe(1);
+    expect(stats.series).toHaveLength(30);
+    const todayBucket = stats.series[stats.series.length - 1]!;
+    expect(todayBucket.notes).toBe(2);
+    expect(todayBucket.reports).toBe(1);
   });
 });

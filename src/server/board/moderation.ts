@@ -165,10 +165,31 @@ export async function boardStats(db: DB, days: number) {
   );
   const series = rows<{ day: string; notes: number; reports: number }>(
     await db.execute(sql`
-      SELECT to_char(d, 'YYYY-MM-DD') AS day,
-        (SELECT count(*)::int FROM messages WHERE created_at >= d AND created_at < d + interval '1 day') AS notes,
-        (SELECT count(*)::int FROM reports WHERE created_at >= d AND created_at < d + interval '1 day') AS reports
-      FROM generate_series(date_trunc('day', now()) - (${days - 1} || ' days')::interval, date_trunc('day', now()), interval '1 day') d`),
+      WITH bounds AS (
+        SELECT
+          date_trunc('day', now()) - make_interval(days => ${days - 1}) AS start_day,
+          date_trunc('day', now()) AS end_day
+      ),
+      days AS (
+        SELECT generate_series(b.start_day, b.end_day, interval '1 day') AS d FROM bounds b
+      ),
+      m AS (
+        SELECT date_trunc('day', created_at) AS d, count(*)::int AS n
+        FROM messages, bounds b
+        WHERE created_at >= b.start_day AND created_at < b.end_day + interval '1 day'
+        GROUP BY 1
+      ),
+      r AS (
+        SELECT date_trunc('day', created_at) AS d, count(*)::int AS n
+        FROM reports, bounds b
+        WHERE created_at >= b.start_day AND created_at < b.end_day + interval '1 day'
+        GROUP BY 1
+      )
+      SELECT to_char(days.d, 'YYYY-MM-DD') AS day, coalesce(m.n, 0)::int AS notes, coalesce(r.n, 0)::int AS reports
+      FROM days
+      LEFT JOIN m ON m.d = days.d
+      LEFT JOIN r ON r.d = days.d
+      ORDER BY days.d`),
   );
   return { ...now!, series };
 }

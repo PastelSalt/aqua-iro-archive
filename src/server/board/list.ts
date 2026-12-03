@@ -48,10 +48,10 @@ export async function listNotes(
 }
 
 export async function boardCounts(db: DB): Promise<{ total: number; nextCrewNo: number }> {
-  const [c] = rows<{ total: number }>(
-    await db.execute(sql`SELECT count(*)::int AS total FROM messages WHERE status = 'visible'`),
+  const [c] = rows<{ total: number; last: number | null }>(
+    await db.execute(
+      sql`SELECT count(*) FILTER (WHERE status = 'visible')::int AS total, max(crew_no) AS last FROM messages`,
+    ),
   );
-  // preview only; the real number comes from the sequence when the note lands (§11.4)
-  const [m] = rows<{ last: number | null }>(await db.execute(sql`SELECT max(crew_no) AS last FROM messages`));
-  return { total: c?.total ?? 0, nextCrewNo: Number(m?.last ?? 0) + 1 };
+  return { total: Number(c?.total ?? 0), nextCrewNo: Number(c?.last ?? 0) + 1 };
 }

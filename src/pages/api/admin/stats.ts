@@ -8,7 +8,15 @@ import type { APIRoute } from 'astro';
 import { dbTx } from '../../../server/db/pool';
 import { db } from '../../../server/db/http';
 import { boardStats } from '../../../server/board/moderation';
-import { rangeOf, visitors as siteVisitors } from '../../../server/analytics';
+import {
+  RANGE_DAYS,
+  addDays,
+  dailyRows,
+  localDay,
+  rangeOf,
+  visitors as siteVisitors,
+  type DayRow,
+} from '../../../server/analytics';
 import { insights } from '../../../server/insights';
 
 export const prerender = false;
@@ -21,25 +29,43 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const full = q.get('full') === '1';
   const allEnv = q.get('env') === 'all';
 
-  const board = await boardStats(dbTx() as never, 30); // the board chart always shows the last 30 days
+  const today = localDay();
+  const days = RANGE_DAYS[range];
+  const from = addDays(today, -(days - 1));
+  const prevFrom = addDays(from, -days);
+  const yearAgo = addDays(today, -364);
+  const minFrom = prevFrom < yearAgo ? prevFrom : yearAgo;
+
+  const [board, prefetched] = await Promise.all([
+    boardStats(dbTx() as never, 30), // the board chart always shows the last 30 days
+    dailyRows(db(), minFrom, { today, allEnv }).catch((e): Error =>
+      e instanceof Error ? e : new Error(String(e)),
+    ),
+  ]);
   let visitors: unknown = null;
   let top: unknown = null;
-  try {
-    visitors = await siteVisitors(db(), range, unit, { full, allEnv });
-    if (!full) {
-      const { groups } = await insights(range, 5);
-      const card = (g: string, t: string) =>
-        groups.find((x) => x.title === g)?.cards.find((c) => c.title === t);
-      top = [
-        card('Listening', 'Embeds played'),
-        card('The archive', 'Streams opened'),
-        card('Talk with Aqua', 'Conversations started'),
-        card('Health', 'Web vitals'),
-      ].filter(Boolean);
+  if (prefetched instanceof Error) {
+    console.error('[stats]', prefetched);
+    visitors = { error: prefetched.message };
+  } else {
+    try {
+      const rows = prefetched as DayRow[];
+      visitors = await siteVisitors(db(), range, unit, { full, allEnv, today, prefetched: rows });
+      if (!full) {
+        const { groups } = await insights(range, 5, allEnv ? undefined : rows);
+        const card = (g: string, t: string) =>
+          groups.find((x) => x.title === g)?.cards.find((c) => c.title === t);
+        top = [
+          card('Listening', 'Embeds played'),
+          card('The archive', 'Streams opened'),
+          card('Talk with Aqua', 'Conversations started'),
+          card('Health', 'Web vitals'),
+        ].filter(Boolean);
+      }
+    } catch (e) {
+      console.error('[stats]', e);
+      visitors = { error: (e as Error).message };
     }
-  } catch (e) {
-    console.error('[stats]', e);
-    visitors = { error: (e as Error).message };
   }
   return Response.json({ range, unit, configured: true, board, visitors, top });
 };

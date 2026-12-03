@@ -3,7 +3,17 @@
  * Each card is one (event, property) pair from the site's own analytics (src/server/analytics.ts), with IDs
  * turned into titles.
  */
-import { eventCounts, eventProps, valuesOf, type RangeId } from './analytics';
+import {
+  RANGE_DAYS,
+  addDays,
+  dailyRows,
+  eventCounts,
+  eventProps,
+  localDay,
+  valuesOf,
+  type DayRow,
+  type RangeId,
+} from './analytics';
 import { db } from './db/http';
 import { labels, removed } from './labels';
 
@@ -24,9 +34,18 @@ const NOTE_POST: Record<string, string> = { visible: 'Published', held: 'Held fo
 export async function insights(
   rangeId: RangeId,
   limit = 10,
+  prefetched?: DayRow[],
 ): Promise<{ groups: Group[]; totals: Record<string, number> }> {
   const L = await labels();
-  const [counts, props] = await Promise.all([eventCounts(db(), rangeId), eventProps(db(), rangeId)]);
+  const today = localDay();
+  const from = addDays(today, -(RANGE_DAYS[rangeId] - 1));
+  const sharedRows =
+    prefetched?.filter((r) => r.day >= from && r.day <= today) ??
+    (await dailyRows(db(), from, { today, metrics: ['event', 'prop'] }));
+  const [counts, props] = await Promise.all([
+    eventCounts(db(), rangeId, today, sharedRows),
+    eventProps(db(), rangeId, today, sharedRows),
+  ]);
   const ev = Object.fromEntries(counts.map((r) => [r.x, r.y])) as Record<string, number>;
   const rows = async (event: string, prop: string, label: (v: string) => { label: string; hint?: string }) =>
     valuesOf(props, event, prop)

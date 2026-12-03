@@ -12,7 +12,7 @@ const SAFE_TO_RETRY = new Set(['UND_ERR_CONNECT_TIMEOUT', 'ECONNREFUSED', 'ENOTF
 neonConfig.fetchFunction = async (url: string, init: RequestInit) => {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await fetch(url, init);
+      return await fetch(url, { ...init, signal: init.signal ?? AbortSignal.timeout(8000) });
     } catch (err) {
       const code = (err as { cause?: { code?: string } })?.cause?.code;
       if (attempt >= 3 || !code || !SAFE_TO_RETRY.has(code)) throw err;

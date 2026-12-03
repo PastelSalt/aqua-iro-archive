@@ -4,7 +4,7 @@
  * removing them keeps the deploy inside the 80 MB budget (EXECUTIONPLAN §4). Runs on dist/ and the
  * Vercel output copy.
  */
-import { existsSync, readdirSync, readFileSync, statSync, unlinkSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, rmSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 const IMG = /\.(jpe?g|png|webp|avif|gif)$/i;
@@ -31,15 +31,32 @@ for (const root of [existsSync('dist/client') ? 'dist/client' : 'dist', '.vercel
   let removed = 0;
   let bytes = 0;
   for (const f of files) {
-    if (!f.includes('/_astro/') || !IMG.test(f)) continue;
-    const name = f.split('/').pop()!;
+    const norm = f.replace(/\\/g, '/');
+    if (!norm.includes('/_astro/') || !IMG.test(norm)) continue;
+    const name = norm.split('/').pop()!;
     if (corpus.includes(name)) continue;
-    bytes += statSync(f).size;
+    bytes += lstatSync(f).size;
     unlinkSync(f);
     removed++;
   }
-  const total = walk(root).reduce((a, f) => a + statSync(f).size, 0);
+  const total = walk(root).reduce((a, f) => a + lstatSync(f).size, 0);
   console.log(
     `prune-assets: ${root}: removed ${removed} unreferenced images (${(bytes / 1048576).toFixed(1)} MB) → ${(total / 1048576).toFixed(1)} MB`,
+  );
+}
+
+// All images are optimized at build time; strip unused runtime sharp/@img binaries from Vercel's serverless bundle.
+const funcDir = '.vercel/output/functions/_render.func';
+if (existsSync(funcDir)) {
+  let reclaimed = 0;
+  for (const pkg of ['sharp', '@img']) {
+    const dir = join(funcDir, 'node_modules', pkg);
+    if (!existsSync(dir)) continue;
+    reclaimed += walk(dir).reduce((a, f) => a + lstatSync(f).size, 0);
+    rmSync(dir, { recursive: true, force: true });
+  }
+  const remaining = walk(funcDir).reduce((a, f) => a + lstatSync(f).size, 0);
+  console.log(
+    `prune-assets: ${funcDir}: stripped runtime sharp/@img (${(reclaimed / 1048576).toFixed(2)} MB) → ${(remaining / 1048576).toFixed(2)} MB`,
   );
 }

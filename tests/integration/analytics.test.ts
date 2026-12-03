@@ -23,6 +23,7 @@ import { rows, type DB } from '../../src/server/db/types';
 let db: DB;
 vi.mock('../../src/server/db/http', () => ({ db: () => db }));
 const { POST, environmentOf } = await import('../../src/pages/api/hi');
+const { GET: GET_HEALTH } = await import('../../src/pages/api/health');
 
 const UA_PHONE =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1';
@@ -270,5 +271,28 @@ describe('POST /api/hi', () => {
     expect(environmentOf(HOST, undefined)).toBe('production');
     expect(environmentOf('localhost:4321', undefined)).toBe('development');
     expect(environmentOf('aqua-iro-archive-abc123.vercel.app', 'preview')).toBe('preview');
+  });
+
+  it('skips analytics_salts DB queries when a beacon has no valid events', async () => {
+    const r = await beacon({ ...good, e: [{ t: 'made_up' }] });
+    expect(r.headers.get('X-Track')).toMatch(/^dropped:empty/);
+    const [salts] = rows<{ n: number }>(
+      await db.execute(sql`select count(*)::int as n from analytics_salts`),
+    );
+    expect(salts!.n).toBe(0);
+  });
+
+  it('GET /api/health answers ok and verifies DB connectivity with ?db=1', async () => {
+    const plain = (await GET_HEALTH({ url: new URL(`https://${HOST}/api/health`) } as never)) as Response;
+    expect(plain.status).toBe(200);
+    expect(await plain.json()).toMatchObject({ ok: true });
+
+    const withDb = (await GET_HEALTH({
+      url: new URL(`https://${HOST}/api/health?db=1`),
+    } as never)) as Response;
+    expect(withDb.status).toBe(200);
+    const body = (await withDb.json()) as { ok: boolean; dbMs?: number };
+    expect(body.ok).toBe(true);
+    expect(typeof body.dbMs).toBe('number');
   });
 });

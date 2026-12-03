@@ -16,6 +16,11 @@ const previewDb = import.meta.env.DEV && keeperPreview() ? await import('../dev/
 export function dbTx() {
   if (previewDb) return previewDb.previewDb() as unknown as ReturnType<typeof drizzle<typeof schema>>;
   if (!DATABASE_URL) throw new Error('DATABASE_URL is not set');
-  pool ??= new Pool({ connectionString: DATABASE_URL });
+  pool ??= new Pool({
+    connectionString: DATABASE_URL,
+    max: 5,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 5_000,
+  });
   return drizzle({ client: pool, schema });
 }

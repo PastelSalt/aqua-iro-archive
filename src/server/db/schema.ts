@@ -73,6 +73,10 @@ export const messages = pgTable(
   (t) => [
     uniqueIndex('messages_crew_no_uq').on(t.crewNo),
     index('messages_status_crew_idx').on(t.status, t.crewNo.desc()),
+    index('messages_created_at_idx').on(t.createdAt),
+    index('messages_removed_at_idx')
+      .on(t.removedAt)
+      .where(sql`${t.status} = 'removed'`),
     index('messages_ip_created_idx').on(t.ipHash, t.createdAt),
     index('messages_hash_created_idx').on(t.bodyHash, t.createdAt),
     check('messages_body_len', sql`char_length(${t.body}) BETWEEN 1 AND 1200`), // grapheme limit (300) enforced in app
@@ -96,6 +100,10 @@ export const reports = pgTable(
   (t) => [
     uniqueIndex('reports_once_per_reporter').on(t.messageId, t.reporterHash),
     index('reports_open_idx').on(t.resolvedAt, t.createdAt),
+    index('reports_open_msg_idx')
+      .on(t.messageId)
+      .where(sql`${t.resolvedAt} IS NULL`),
+    index('reports_created_at_idx').on(t.createdAt),
     index('reports_reporter_created_idx').on(t.reporterHash, t.createdAt),
   ],
 );
@@ -132,14 +140,18 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const appErrors = pgTable('app_errors', {
-  id: bigserial('id', { mode: 'number' }).primaryKey(),
-  at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
-  route: text('route').notNull(),
-  message: text('message').notNull(),
-  stack: text('stack'),
-  meta: jsonb('meta'),
-});
+export const appErrors = pgTable(
+  'app_errors',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
+    route: text('route').notNull(),
+    message: text('message').notNull(),
+    stack: text('stack'),
+    meta: jsonb('meta'),
+  },
+  (t) => [index('app_errors_at_idx').on(t.at)],
+);
 
 // Better Auth tables (user, session, account, verification, twoFactor, rateLimit)
 export * from './auth-schema';
@@ -171,6 +183,7 @@ export const analyticsEvents = pgTable(
   (t) => [
     index('analytics_events_time_idx').on(t.occurredAt),
     index('analytics_events_event_time_idx').on(t.event, t.occurredAt),
+    index('analytics_events_env_time_idx').on(t.environment, t.occurredAt),
     check('analytics_events_event_check', sql`${t.event} ~ '^[a-z_]{2,30}$'`),
     check('analytics_events_device_check', sql`${t.device} in ('mobile', 'tablet', 'desktop')`),
     check('analytics_events_env_check', sql`${t.environment} in ('production', 'preview', 'development')`),

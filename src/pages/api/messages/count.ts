@@ -3,12 +3,14 @@ import type { APIRoute } from 'astro';
 import { db } from '../../../server/db/http';
 import { boardCounts } from '../../../server/board/list';
 import { getSettings } from '../../../server/settings';
+import { logError } from '../../../server/log';
 
 export const prerender = false;
 
 export const GET: APIRoute = async () => {
+  const database = db();
   try {
-    const [c, s] = await Promise.all([boardCounts(db()), getSettings(db())]);
+    const [c, s] = await Promise.all([boardCounts(database), getSettings(database)]);
     return new Response(JSON.stringify({ ...c, paused: s.posting_paused }), {
       headers: {
         'Content-Type': 'application/json',
@@ -16,7 +18,8 @@ export const GET: APIRoute = async () => {
         'X-Robots-Tag': 'noindex',
       },
     });
-  } catch {
+  } catch (e) {
+    await logError(database, 'api/messages/count', e);
     return new Response(JSON.stringify({ error: 'unavailable' }), {
       status: 503,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },

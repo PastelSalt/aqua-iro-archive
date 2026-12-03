@@ -2,7 +2,7 @@
  * JS budget (EXECUTIONPLAN §1.3 / §19): sums the gzip size of every script a page loads (module graph from
  * <script src> + modulepreload + island component-url/renderer-url) and fails at > 110% of the budget.
  */
-import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
@@ -57,5 +57,25 @@ for (const html of pages(DIST)) {
   const ok = kb <= budget * 1.1;
   if (!ok) fail++;
   console.log(`${ok ? '✓' : '✗'} ${route.padEnd(14)} ${kb.toFixed(1).padStart(6)} KB gz (budget ${budget})`);
+}
+
+function dirMB(dir: string): number {
+  let bytes = 0;
+  for (const f of readdirSync(dir)) {
+    const p = join(dir, f);
+    const st = lstatSync(p);
+    bytes += st.isDirectory() ? dirMB(p) * 1048576 : st.size;
+  }
+  return bytes / 1048576;
+}
+for (const [dir, maxMB] of [
+  ['.vercel/output/static', 90],
+  ['.vercel/output/functions/_render.func', 12],
+] as const) {
+  if (!existsSync(dir)) continue;
+  const mb = dirMB(dir);
+  const ok = mb <= maxMB;
+  if (!ok) fail++;
+  console.log(`${ok ? '✓' : '✗'} ${dir.padEnd(38)} ${mb.toFixed(2).padStart(6)} MB (budget ${maxMB} MB)`);
 }
 if (fail) process.exit(1);

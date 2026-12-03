@@ -27,7 +27,11 @@ export async function postNote(
   // 2. paused
   const s = await getSettings(db);
   if (s.posting_paused) return { ok: false, code: 'PAUSED' };
-  // 3. Turnstile
+  // 3–5. clean, length, links, personal info before burning a Turnstile verification round-trip
+  const checked = checkText(input.body, { maxLen: s.max_len, maxLines: s.max_lines });
+  if (!checked.ok) return { ok: false, code: checked.code };
+  const body = checked.text;
+  // 6. Turnstile
   const ts = await verifyTurnstile({
     secret: deps.turnstileSecret,
     token: input.turnstileToken,
@@ -36,21 +40,29 @@ export async function postNote(
     fetchImpl: deps.fetchImpl,
   });
   if (!ts.ok) return { ok: false, code: 'BOT' };
-  // 4–6. clean, length, links, personal info
-  const checked = checkText(input.body, { maxLen: s.max_len, maxLines: s.max_lines });
-  if (!checked.ok) return { ok: false, code: checked.code };
-  const body = checked.text;
-  // 7. IP hash
+  // 7. IP hash + duplicate hash
   const hash = ipHash(deps.ipSecret, deps.clientIp, deps.now?.());
-  // 8. rate limit + raid detection in one query
-  const [rate] = rows<{ m10: number; d1: number; site5: number }>(
-    await db.execute(sql`
+  const bodyHash = sha256(compareForm(body));
+  // 8 & 9. rate limit + raid detection + duplicate check concurrently
+  const [[rate], [dup]] = await Promise.all([
+    db
+      .execute(
+        sql`
       SELECT
         count(*) FILTER (WHERE ip_hash = ${hash} AND created_at > now() - interval '10 minutes')::int AS m10,
         count(*) FILTER (WHERE ip_hash = ${hash} AND created_at > now() - interval '24 hours')::int AS d1,
         count(*) FILTER (WHERE created_at > now() - interval '5 minutes')::int AS site5
-      FROM messages WHERE created_at > now() - interval '24 hours'`),
-  );
+      FROM messages WHERE created_at > now() - interval '24 hours'`,
+      )
+      .then((res) => rows<{ m10: number; d1: number; site5: number }>(res)),
+    db
+      .execute(
+        sql`
+      SELECT count(*)::int AS n FROM messages
+      WHERE body_hash = ${bodyHash} AND (created_at > now() - interval '24 hours' OR ip_hash = ${hash})`,
+      )
+      .then((res) => rows<{ n: number }>(res)),
+  ]);
   if ((rate?.m10 ?? 0) >= s.rate_post_10m || (rate?.d1 ?? 0) >= s.rate_post_day)
     return { ok: false, code: 'RATE' };
   let newcomerHold = s.newcomer_hold;
@@ -63,13 +75,6 @@ export async function postNote(
       `🚨 Raid guard: ${rate!.site5} notes in 5 min — newcomer hold ON · ${deps.siteUrl}/keeper/settings`,
     );
   }
-  // 9. duplicates: same text in the last 24 h (anyone) or ever from this IP hash
-  const bodyHash = sha256(compareForm(body));
-  const [dup] = rows<{ n: number }>(
-    await db.execute(sql`
-      SELECT count(*)::int AS n FROM messages
-      WHERE body_hash = ${bodyHash} AND (created_at > now() - interval '24 hours' OR ip_hash = ${hash})`),
-  );
   if ((dup?.n ?? 0) > 0) return { ok: false, code: 'DUPLICATE' };
   // 10. word filter
   const f = runFilter(body, await loadTerms(db));

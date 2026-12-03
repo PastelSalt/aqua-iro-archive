@@ -19,6 +19,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { rows, type DB } from './db/types';
+import { EVENT_NAMES } from '../lib/analytics-events';
 
 export const TZ = 'Asia/Manila';
 const TZ_MS = 8 * 3600_000;
@@ -29,49 +30,8 @@ export type RangeId = keyof typeof RANGE_DAYS;
 export const rangeOf = (v: string | null | undefined, fallback: RangeId): RangeId =>
   v && v in RANGE_DAYS ? (v as RangeId) : fallback;
 
-/** Every event the site sends (src/lib/analytics.ts) plus the tracker's own page_view / page_dwell. */
-export const EVENTS = new Set([
-  'page_view',
-  'page_dwell',
-  'dock_nav',
-  'sys_toggle',
-  'log_open',
-  'moment_open',
-  'chapter_card',
-  'embed_play',
-  'bgm_play',
-  'clip_open',
-  'clip_filter',
-  'song_play',
-  'disco_tab',
-  'disco_view',
-  'stream_open',
-  'stream_filter',
-  'stream_search',
-  'event_open',
-  'art_open',
-  'art_section',
-  'talk_start',
-  'talk_choice',
-  'talk_end',
-  'talk_goto',
-  'talk_hide',
-  'album_open',
-  'note_post',
-  'note_undo',
-  'note_report',
-  'board_sort',
-  'board_more',
-  'outbound',
-  'help_open',
-  'tour',
-  'tour_replay',
-  'outfit_pick',
-  'time_open',
-  'time_travel',
-  'cwv',
-  'not_found',
-]);
+/** Every event the site sends (src/lib/analytics-events.ts) plus the tracker's own page_view / page_dwell. */
+export const EVENTS = new Set<string>(['page_view', 'page_dwell', ...EVENT_NAMES]);
 
 // ---------------------------------------------------------------- days in the keeper's time zone
 export const localDay = (d = new Date()) => new Date(d.getTime() + TZ_MS).toISOString().slice(0, 10);
@@ -390,7 +350,12 @@ export async function visitors(
   db: DB,
   rangeId: RangeId,
   unit: 'day' | 'week' | 'month',
-  { full = false, allEnv = false, today = localDay() } = {},
+  {
+    full = false,
+    allEnv = false,
+    today = localDay(),
+    prefetched,
+  }: { full?: boolean; allEnv?: boolean; today?: string; prefetched?: DayRow[] } = {},
 ) {
   const days = RANGE_DAYS[rangeId];
   const from = addDays(today, -(days - 1));
@@ -398,7 +363,7 @@ export async function visitors(
   const tomorrow = addDays(today, 1);
   // one read covers the chart (a year back), the periods, this range and the one before it
   const yearAgo = addDays(today, -364);
-  const all = await dailyRows(db, prevFrom < yearAgo ? prevFrom : yearAgo, { today, allEnv });
+  const all = prefetched ?? (await dailyRows(db, prevFrom < yearAgo ? prevFrom : yearAgo, { today, allEnv }));
   const cur = between(all, from, tomorrow);
   const prev = between(all, prevFrom, from);
   const hasData = (l: DayRow[]) => l.some((r) => r.metric === 'page_views');
@@ -465,15 +430,26 @@ export async function visitors(
 }
 
 /** How many times each event fired in the range. */
-export async function eventCounts(db: DB, rangeId: RangeId, today = localDay()): Promise<Metric[]> {
+export async function eventCounts(
+  db: DB,
+  rangeId: RangeId,
+  today = localDay(),
+  prefetched?: DayRow[],
+): Promise<Metric[]> {
   const from = addDays(today, -(RANGE_DAYS[rangeId] - 1));
-  return topList(sumBy(await dailyRows(db, from, { today, metrics: ['event'] }), 'event'), 200);
+  const src =
+    prefetched?.filter((r) => r.day >= from && r.day <= today && r.metric === 'event') ??
+    (await dailyRows(db, from, { today, metrics: ['event'] }));
+  return topList(sumBy(src, 'event'), 200);
 }
 
 /** Every event property in the range: 'stream_open.id=abc' → count. Read once, then sliced per card. */
-export async function eventProps(db: DB, rangeId: RangeId, today = localDay()) {
+export async function eventProps(db: DB, rangeId: RangeId, today = localDay(), prefetched?: DayRow[]) {
   const from = addDays(today, -(RANGE_DAYS[rangeId] - 1));
-  return sumBy(await dailyRows(db, from, { today, metrics: ['prop'] }), 'prop');
+  const src =
+    prefetched?.filter((r) => r.day >= from && r.day <= today && r.metric === 'prop') ??
+    (await dailyRows(db, from, { today, metrics: ['prop'] }));
+  return sumBy(src, 'prop');
 }
 /** Values of one property of one event from eventProps(), e.g. ('stream_open', 'id') → [{ value, total }]. */
 export function valuesOf(all: Record<string, number>, event: string, prop: string) {
