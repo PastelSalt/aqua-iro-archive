@@ -493,6 +493,7 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
               <input
                 id="board-find-input"
                 type="search"
+                enterKeyHint="search"
                 value={query}
                 placeholder={say('#番号・ことば', 'Find # or word')}
                 onInput={(e) => setQuery((e.target as HTMLInputElement).value)}
@@ -971,6 +972,7 @@ function ReportPopover({
             class="report-pop__why"
             rows={2}
             maxLength={200}
+            enterkeyhint="done"
             value={text}
             placeholder={say('管理人へのメモ（任意）', 'Add a note for the keeper (optional)')}
             onInput={(e) => setText((e.target as HTMLTextAreaElement).value)}

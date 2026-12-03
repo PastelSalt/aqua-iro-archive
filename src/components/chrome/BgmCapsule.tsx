@@ -64,15 +64,32 @@ export default function BgmCapsule() {
   const [trackId, setTrackId] = useState<string>(BGM_TRACKS[0].id);
   const [menu, setMenu] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [needTap, setNeedTap] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
+  const stallTimer = useRef<number | null>(null);
   const L = useLang();
   const current = BGM_TRACKS.find((t) => t.id === trackId) ?? { id: trackId, ja: trackId, en: trackId };
+
+  function clearStall() {
+    if (stallTimer.current) {
+      window.clearTimeout(stallTimer.current);
+      stallTimer.current = null;
+    }
+    setNeedTap(false);
+  }
+  function scheduleStall() {
+    clearStall();
+    stallTimer.current = window.setTimeout(() => {
+      setNeedTap(true);
+    }, 1600);
+  }
 
   async function start(id: string) {
     setVisible(true);
     setTrackId(id);
     setFailed(false);
+    clearStall();
     bgmOn.value = true;
     try {
       await loadApi();
@@ -89,21 +106,31 @@ export default function BgmCapsule() {
             onReady: (e: { target: YTPlayer }) => {
               e.target.setVolume(40);
               e.target.playVideo();
+              scheduleStall();
             },
-            onStateChange: (e: { data: number }) => setPlaying(e.data === 1),
-            onError: () => setFailed(true),
+            onStateChange: (e: { data: number }) => {
+              setPlaying(e.data === 1);
+              if (e.data === 1 || e.data === 3) clearStall();
+            },
+            onError: () => {
+              clearStall();
+              setFailed(true);
+            },
           },
         });
       } else {
         player.current?.loadVideoById(id);
         player.current?.setVolume(40);
+        scheduleStall();
       }
       track('bgm_play', { id });
     } catch {
+      clearStall();
       setFailed(true);
     }
   }
   function stop() {
+    clearStall();
     player.current?.stopVideo();
     setPlaying(false);
     setVisible(false);
@@ -112,8 +139,13 @@ export default function BgmCapsule() {
   }
   function togglePause() {
     if (!player.current) return start(trackId);
-    if (playing) player.current.pauseVideo();
-    else player.current.playVideo();
+    if (playing) {
+      clearStall();
+      player.current.pauseVideo();
+    } else {
+      scheduleStall();
+      player.current.playVideo();
+    }
   }
 
   useEffect(() => {
@@ -129,7 +161,13 @@ export default function BgmCapsule() {
     return () => window.removeEventListener('aia:bgm', onBgm);
   }, [visible, trackId]);
 
-  useEffect(() => () => player.current?.destroy(), []);
+  useEffect(
+    () => () => {
+      if (stallTimer.current) window.clearTimeout(stallTimer.current);
+      player.current?.destroy();
+    },
+    [],
+  );
 
   const say = (ja: string, en: string) => (L === 'ja' ? ja : en);
   return (
@@ -141,7 +179,13 @@ export default function BgmCapsule() {
     >
       <span class="bgm__disc" aria-hidden="true" />
       <div class="bgm__meta" aria-live="polite">
-        <small>{failed ? say('読み込めませんでした', "Couldn't load") : say('再生中', 'Now playing')}</small>
+        <small>
+          {failed
+            ? say('読み込めませんでした', "Couldn't load")
+            : needTap
+              ? say('タップして再生', 'Tap ▶ to play')
+              : say('再生中', 'Now playing')}
+        </small>
         <span lang="ja">{say(current.ja, current.en)}</span>
       </div>
       {failed ? (
@@ -157,7 +201,7 @@ export default function BgmCapsule() {
       ) : (
         <button
           type="button"
-          class="bgm__btn"
+          class={`bgm__btn${needTap ? ' is-prompt' : ''}`}
           onClick={togglePause}
           aria-label={playing ? say('一時停止', 'Pause') : say('再生', 'Play')}
         >

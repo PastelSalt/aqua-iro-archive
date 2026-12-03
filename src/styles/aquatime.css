@@ -32,8 +32,8 @@ html[data-season='winter'] {
   position: fixed;
   z-index: var(--z-chrome);
   /* beside the logo tab, clear of each page's title */
-  top: 14px;
-  left: calc(clamp(12px, 1.6vw, 26px) + clamp(130px, 11vw, 186px) + 50px);
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  left: calc(clamp(12px, 1.6vw, 26px) + clamp(130px, 11vw, 186px) + 50px + env(safe-area-inset-left, 0px));
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -44,6 +44,14 @@ html[data-season='winter'] {
   font: 700 var(--label-m) / 1 var(--font-display);
   letter-spacing: 0.12em;
   box-shadow: 0 6px 18px rgb(35 38 74 / 0.35);
+  transition:
+    opacity var(--dur-2) var(--ease-float),
+    transform var(--dur-2) var(--ease-float);
+}
+body.has-keyboard .time-badge {
+  opacity: 0;
+  transform: translateY(-16px);
+  pointer-events: none;
 }
 .time-badge__rec {
   color: var(--aqua-pink);
@@ -68,10 +76,11 @@ html.has-topbar .time-badge {
 }
 @media (max-width: 760px) {
   .time-badge {
-    top: auto;
-    left: 50%;
-    translate: -50% 0;
-    bottom: calc(var(--dock-reserve) + 8px);
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    right: calc(12px + env(safe-area-inset-right, 0px));
+    left: auto;
+    translate: none;
+    bottom: auto;
   }
 }
 
@@ -81,9 +90,10 @@ html.has-topbar .time-badge {
   z-index: var(--z-drawer);
   left: 50%;
   bottom: calc(var(--dock-reserve) + 4px);
-  width: min(560px, calc(100vw - 24px));
-  max-height: calc(100dvh - var(--dock-reserve) - 24px);
+  width: min(560px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: calc(100svh - var(--dock-reserve) - 24px - env(safe-area-inset-top, 0px));
   overflow: auto;
+  overscroll-behavior: contain;
   translate: -50% 0;
   display: grid;
   gap: 14px;
@@ -279,6 +289,7 @@ html[data-motion='on'].time-snap .timedeck__screen {
   gap: 6px;
   max-height: 150px;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .timedeck__list .num {
   color: var(--pink-ink);
@@ -295,9 +306,9 @@ html[data-motion='on'].time-snap .timedeck__screen {
 .otd {
   position: fixed;
   z-index: var(--z-toast);
-  right: clamp(12px, 2vw, 28px);
+  right: calc(clamp(12px, 2vw, 28px) + env(safe-area-inset-right, 0px));
   bottom: calc(var(--dock-reserve) + 70px);
-  width: min(360px, calc(100vw - 24px));
+  width: min(360px, calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   display: grid;
   gap: 10px;
   padding: 16px 16px 12px;
@@ -308,6 +319,18 @@ html[data-motion='on'].time-snap .timedeck__screen {
   box-shadow: var(--sh-3);
   color: var(--navy);
   font-size: var(--step--1);
+  transition:
+    opacity var(--dur-2) var(--ease-float),
+    transform var(--dur-2) var(--ease-float),
+    bottom var(--dur-2) var(--ease-float);
+}
+body:has(.board-fab.is-shown.has-bgm) .otd {
+  bottom: calc(var(--dock-reserve) + 126px);
+}
+body.has-keyboard .otd {
+  opacity: 0;
+  transform: translateY(18px);
+  pointer-events: none;
 }
 html[data-motion='on'] .otd {
   animation: deck-in-r 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -420,4 +443,54 @@ html[data-motion='on'] .otd {
 }
 .jacket {
   position: relative;
+}
+
+@media (max-width: 760px), (pointer: coarse) {
+  .timedeck__btns .chip {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+  .time-badge__x {
+    display: inline-grid;
+    place-items: center;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 6px 11px;
+  }
+  .timedeck__track input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  .timedeck__track input[type='range']::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--lav-line);
+  }
+  .timedeck__track input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    margin-top: -11px;
+    border-radius: 50%;
+    background: var(--aqua-pink-deep);
+    border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgb(59 69 131 / 0.28);
+  }
+  .timedeck__track input[type='range']::-moz-range-track {
+    height: 6px;
+    border-radius: 999px;
+    background: var(--lav-line);
+  }
+  .timedeck__track input[type='range']::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--aqua-pink-deep);
+    border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgb(59 69 131 / 0.28);
+  }
 }

@@ -14,9 +14,14 @@ html {
   scroll-padding-bottom: var(--dock-reserve);
   color-scheme: light;
   hanging-punctuation: allow-end;
+  background: var(--paper);
+}
+html:has(body.has-modal),
+html:has(.dock-host.has-sheet) {
+  overflow: hidden;
 }
 body {
-  min-height: 100dvh;
+  min-height: 100svh;
   font-family: var(--font-text);
   font-size: var(--step-0);
   line-height: 1.75;
@@ -107,6 +112,21 @@ textarea,
 select {
   font: inherit;
   color: inherit;
+}
+input[type='search'] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+a,
+button,
+summary,
+label,
+input,
+select,
+textarea,
+[role='button'] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 button {
   cursor: pointer;

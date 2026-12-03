@@ -46,3 +46,59 @@ const startVitals = () => {
 };
 if ('requestIdleCallback' in window) requestIdleCallback(() => setTimeout(startVitals, 1500));
 else setTimeout(startVitals, 3000);
+
+(() => {
+  const w = window as Window & { __aquaKeyboardGuard?: boolean };
+  if (w.__aquaKeyboardGuard) return;
+  w.__aquaKeyboardGuard = true;
+
+  const isPhone = () => window.matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+  const isTextInput = (el: EventTarget | null): el is HTMLElement => {
+    if (!(el instanceof HTMLElement)) return false;
+    if (el.isContentEditable) return true;
+    if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled;
+    if (!(el instanceof HTMLInputElement)) return false;
+    const t = el.type.toLowerCase();
+    return ![
+      'button',
+      'checkbox',
+      'color',
+      'file',
+      'hidden',
+      'image',
+      'radio',
+      'range',
+      'reset',
+      'submit',
+    ].includes(t);
+  };
+
+  let blurTimer = 0;
+  const sync = () => {
+    if (!isPhone()) {
+      document.body.classList.remove('has-keyboard');
+      return;
+    }
+    const active = document.activeElement;
+    const vv = window.visualViewport;
+    const shrunk = vv ? window.innerHeight - vv.height > 120 : false;
+    document.body.classList.toggle('has-keyboard', isTextInput(active) || shrunk);
+  };
+
+  document.addEventListener('focusin', (e) => {
+    if (!isPhone() || !isTextInput(e.target)) return;
+    clearTimeout(blurTimer);
+    document.body.classList.add('has-keyboard');
+  });
+
+  document.addEventListener('focusout', () => {
+    clearTimeout(blurTimer);
+    blurTimer = window.setTimeout(sync, 120);
+  });
+
+  window.visualViewport?.addEventListener('resize', sync);
+  document.addEventListener('astro:after-swap', () => {
+    clearTimeout(blurTimer);
+    document.body.classList.remove('has-keyboard');
+  });
+})();
