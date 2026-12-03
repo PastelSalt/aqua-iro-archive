@@ -25,7 +25,7 @@ import BoardApp from '../components/board/BoardApp.tsx';
   </Fragment>
 
   <div class="wrap-wide band board-band">
-    <BoardApp client:idle siteKey={TURNSTILE_SITE_KEY ?? ''} />
+    <BoardApp client:load siteKey={TURNSTILE_SITE_KEY ?? ''} />
     <noscript>
       <p class="card" style="margin-top:16px">
         寄せ書きの表示と投稿にはJavaScriptが必要です。 · The message board needs JavaScript to show and pin

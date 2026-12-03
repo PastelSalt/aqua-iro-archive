@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { actions } from 'astro:actions';
-import { lang, motion } from '../../lib/prefs';
+import { bgmOn, lang, motion } from '../../lib/prefs';
 import { KEYS, read, write } from '../../lib/storage';
 import { track } from '../../lib/analytics';
 import { checkText, graphemeCount, LIMITS } from '../../lib/text/normalize';
@@ -136,9 +136,7 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
   // ---------- board state ----------
   const [sort, setSort] = useState<Sort>(() => read<Sort>(KEYS.boardSort, 'new'));
   const [notes, setNotes] = useState<Note[]>([]);
-  const [cursor, setCursor] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadingAll, setLoadingAll] = useState(false);
   const [failed, setFailed] = useState(false);
   const [total, setTotal] = useState<number | null>(null);
   const [nextNo, setNextNo] = useState<number | null>(null);
@@ -146,14 +144,16 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
   const [seed] = useState(() => 1 + Math.floor(Math.random() * 50));
   const [mine, setMine] = useState<Mine[]>([]);
   const [reported, setReported] = useState<string[]>([]);
-  const [reporting, setReporting] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<Note | null>(null);
   const [query, setQuery] = useState('');
+  const loadGen = useRef(0);
 
-  // ---------- modals (composer + reader) ----------
-  const [composeOpen, setComposeOpen] = useState(false);
-  const [readingId, setReadingId] = useState<string | null>(null);
-  const composeDlg = useRef<HTMLDialogElement>(null);
-  const readerDlg = useRef<HTMLDialogElement>(null);
+  // ---------- report modal + inline composer + sticky CTA ----------
+  const [composeExpanded, setComposeExpanded] = useState(false);
+  const [showFab, setShowFab] = useState(false);
+  const composeBarRef = useRef<HTMLFormElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const reportDlg = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
 
   // ---------- composer state ----------
@@ -173,31 +173,40 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
   }, []);
 
   useEffect(() => {
-    const anyOpen = composeOpen || readingId !== null;
-    document.body.classList.toggle('has-modal', anyOpen);
+    document.body.classList.toggle('has-modal', reporting !== null);
     return () => document.body.classList.remove('has-modal');
-  }, [composeOpen, readingId]);
+  }, [reporting]);
 
   useEffect(() => {
-    const dlg = composeDlg.current;
-    if (!dlg) return;
-    if (composeOpen) {
-      if (!dlg.open) dlg.showModal();
-      dlg.querySelector<HTMLTextAreaElement>('#note-body')?.focus();
-      if (siteKey && tsEl.current) {
-        tsMount.current = mountTurnstile(tsEl.current, siteKey, lang.value);
-        tsMount.current.then((w) => (ts.current = w)).catch(() => undefined);
-      }
-      return () => {
-        ts.current?.destroy();
-        ts.current = null;
-        tsMount.current = null;
-      };
-    } else if (dlg.open) {
-      dlg.close();
-      openerRef.current?.focus();
+    if (!composeExpanded) return;
+    if (siteKey && tsEl.current && !tsMount.current) {
+      tsMount.current = mountTurnstile(tsEl.current, siteKey, lang.value);
+      tsMount.current.then((w) => (ts.current = w)).catch(() => undefined);
     }
-  }, [composeOpen]);
+    return () => {
+      ts.current?.destroy();
+      ts.current = null;
+      tsMount.current = null;
+    };
+  }, [composeExpanded, siteKey]);
+
+  useEffect(() => {
+    if (paused) {
+      setShowFab(false);
+      return;
+    }
+    const bar = composeBarRef.current;
+    if (!bar || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setShowFab(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0, rootMargin: '-24px 0px 0px 0px' },
+    );
+    io.observe(bar);
+    return () => io.disconnect();
+  }, [paused]);
 
   async function fetchPage(c: number | null) {
     const qs = new URLSearchParams({
@@ -216,56 +225,35 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
     };
   }
 
-  async function load(reset: boolean) {
+  async function loadAllNotes() {
+    const gen = ++loadGen.current;
     setLoading(true);
     setFailed(false);
-    const c = reset ? null : cursor;
-    try {
-      const data = await fetchPage(c);
-      setNotes((prev) => {
-        const base = reset ? [] : prev;
-        const seen = new Set(base.map((n) => n.id));
-        return [...base, ...data.items.filter((n) => !seen.has(n.id))];
-      });
-      setCursor(data.nextCursor);
-      setTotal(data.total);
-      setNextNo(data.nextCrewNo);
-      if (!reset) track('board_more', { page: String(c ?? 0) });
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function loadAll() {
-    if (loading || loadingAll || cursor == null) return;
-    setLoadingAll(true);
-    setFailed(false);
-    let c: number | null = cursor;
+    setNotes([]);
+    let c: number | null = null;
     let guard = 0;
     try {
-      while (c != null && guard++ < 30) {
+      while (guard++ < 100) {
         const data = await fetchPage(c);
+        if (gen !== loadGen.current) return;
         setNotes((prev) => {
           const seen = new Set(prev.map((n) => n.id));
           return [...prev, ...data.items.filter((n) => !seen.has(n.id))];
         });
-        c = data.nextCursor;
-        setCursor(c);
         setTotal(data.total);
         setNextNo(data.nextCrewNo);
+        if (data.nextCursor == null) break;
+        c = data.nextCursor;
       }
-      track('board_more', { page: 'all' });
     } catch {
-      setFailed(true);
+      if (gen === loadGen.current) setFailed(true);
     } finally {
-      setLoadingAll(false);
+      if (gen === loadGen.current) setLoading(false);
     }
   }
 
   useEffect(() => {
-    void load(true);
+    void loadAllNotes();
     fetch('/api/messages/count', { credentials: 'omit' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d: { paused?: boolean } | null) => d && setPaused(!!d.paused))
@@ -279,25 +267,27 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
     track('board_sort', { mode: s });
   }
 
-  function openCompose(trigger?: HTMLElement | null) {
+  function focusComposer(scroll = false) {
     if (paused) return;
+    setComposeExpanded(true);
+    requestAnimationFrame(() => {
+      if (scroll) {
+        composeBarRef.current?.scrollIntoView({
+          behavior: motion.value === 'on' ? 'smooth' : 'auto',
+          block: 'center',
+        });
+      }
+      textareaRef.current?.focus({ preventScroll: scroll });
+    });
+  }
+
+  function openReport(note: Note, trigger?: HTMLElement | null) {
     openerRef.current = trigger ?? (document.activeElement as HTMLElement | null);
-    setComposeOpen(true);
+    setReporting(note);
   }
 
-  function closeCompose() {
-    setComposeOpen(false);
-  }
-
-  function openReader(id: string, trigger?: HTMLElement | null) {
-    openerRef.current = trigger ?? (document.activeElement as HTMLElement | null);
+  function closeReport() {
     setReporting(null);
-    setReadingId(id);
-  }
-
-  function closeReader() {
-    setReporting(null);
-    setReadingId(null);
   }
 
   // ---------- posting ----------
@@ -377,7 +367,7 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
       if (data.status === 'visible') setTotal((t) => (t ?? 0) + 1);
       setDraft('');
       write(KEYS.boardDraft, '');
-      setComposeOpen(false);
+      setComposeExpanded(false);
       setToast(
         data.status === 'held'
           ? say('ちょっとだけ確認してから貼られます ⚓', 'Waiting for a quick check ⚓')
@@ -411,6 +401,7 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
     if (m.status === 'visible') setTotal((t) => Math.max(0, (t ?? 1) - 1));
     setDraft(m.body);
     write(KEYS.boardDraft, m.body);
+    setComposeExpanded(true);
     track('note_undo');
   }
 
@@ -436,34 +427,19 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
   const now = Date.now();
   const undoable = new Map(mine.filter((m) => new Date(m.undoUntil).getTime() > now).map((m) => [m.id, m]));
   const preview = nextNo ?? (total != null ? total + 1 : null);
-
-  const readIndex = readingId ? filtered.findIndex((n) => n.id === readingId) : -1;
-  const activeNote = readIndex >= 0 ? filtered[readIndex]! : null;
-  const activeStyle = activeNote ? style(activeNote.crewNo) : null;
+  const hasDraft = draft.trim().length > 0;
+  const isBgmActive = bgmOn.value;
 
   useEffect(() => {
-    const dlg = readerDlg.current;
+    const dlg = reportDlg.current;
     if (!dlg) return;
-    if (activeNote) {
+    if (reporting) {
       if (!dlg.open) dlg.showModal();
     } else if (dlg.open) {
       dlg.close();
       openerRef.current?.focus();
     }
-  }, [activeNote?.id]);
-
-  function onReaderKey(e: KeyboardEvent) {
-    if (reporting || (e.target as HTMLElement)?.matches('input,textarea')) return;
-    if (e.key === 'ArrowLeft' && readIndex > 0) {
-      e.preventDefault();
-      setReporting(null);
-      setReadingId(filtered[readIndex - 1]!.id);
-    } else if (e.key === 'ArrowRight' && readIndex >= 0 && readIndex < filtered.length - 1) {
-      e.preventDefault();
-      setReporting(null);
-      setReadingId(filtered[readIndex + 1]!.id);
-    }
-  }
+  }, [reporting]);
 
   return (
     <div class="board-app">
@@ -521,21 +497,158 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
                 {say('ランダム', 'RANDOM')}
               </button>
             </div>
+          </div>
+        </div>
 
-            {!paused && (
-              <button
-                type="button"
-                class="btn btn--primary board__pin-btn"
-                onClick={(e) => openCompose(e.currentTarget)}
-              >
-                {say('寄せ書きを貼る', 'Pin a note')}
+        {!paused && (
+          <form
+            class={`board-composer${composeExpanded ? ' is-expanded' : ''}${hasDraft ? ' has-draft' : ''}`}
+            ref={composeBarRef}
+            onSubmit={submit}
+            noValidate
+            aria-labelledby="compose-title"
+          >
+            <div class="board-composer__top">
+              <span class="board-composer__badge" id="compose-title" aria-live="polite">
                 <svg class="icon" aria-hidden="true">
                   <use href="#i-anchor" />
                 </svg>
-              </button>
+                あくあクルー <em>AQUA CREW #{preview != null ? preview.toLocaleString('en-US') : '…'}</em>
+              </span>
+              <span class="board-composer__hint">
+                {hasDraft && !composeExpanded
+                  ? say('下書きが保存されています', 'Saved draft ready')
+                  : say('登録不要 · 匿名でボードに貼れます', 'No account needed · Anonymous crew #')}
+              </span>
+            </div>
+
+            <div class="board-composer__field">
+              <label class="sr-only" for="note-body">
+                {say('あくあへのメッセージ', 'Your message for Aqua')}
+              </label>
+              <textarea
+                id="note-body"
+                ref={textareaRef}
+                class="board-composer__ta"
+                rows={composeExpanded ? 4 : 1}
+                value={draft}
+                onFocus={() => setComposeExpanded(true)}
+                onInput={(e) => {
+                  if (!composeExpanded) setComposeExpanded(true);
+                  onInput((e.target as HTMLTextAreaElement).value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && !hasDraft && !error) {
+                    setComposeExpanded(false);
+                    (e.currentTarget as HTMLTextAreaElement).blur();
+                  }
+                }}
+                placeholder={say('あくたんへ、届けたい言葉を書いてね…', 'Write a message for Akutan…')}
+                aria-describedby={
+                  composeExpanded
+                    ? error
+                      ? 'note-count note-rules note-error'
+                      : 'note-count note-rules'
+                    : undefined
+                }
+                aria-invalid={error ? 'true' : undefined}
+                maxLength={1200}
+              />
+              {!composeExpanded && (
+                <button
+                  type="button"
+                  class="btn btn--primary board-composer__quick-btn"
+                  onClick={() => focusComposer(false)}
+                >
+                  {hasDraft ? say('つづきを書く', 'Resume draft') : say('寄せ書きを貼る', 'Pin a note')}
+                  <svg class="icon" aria-hidden="true">
+                    <use href="#i-anchor" />
+                  </svg>
+                </button>
+              )}
+            </div>
+
+            {composeExpanded && (
+              <div class="board-composer__extra">
+                <div class="compose__row">
+                  <span class={`compose__count${count > LIMITS.maxLen ? ' is-over' : ''}`} id="note-count">
+                    <b>{count}</b> / {LIMITS.maxLen}
+                    <span class="sr-only" aria-live="polite">
+                      {say(`${announceCount}文字`, `${announceCount} characters`)}
+                    </span>
+                  </span>
+                  <div class="board-composer__acts">
+                    <button
+                      type="button"
+                      class="btn btn--ghost board-composer__collapse"
+                      onClick={() => setComposeExpanded(false)}
+                      disabled={sending}
+                    >
+                      {say('たたむ', 'Collapse')}
+                    </button>
+                    <button
+                      type="submit"
+                      class="btn btn--primary"
+                      disabled={sending || count === 0 || count > LIMITS.maxLen}
+                    >
+                      {sending ? say('貼っています…', 'Pinning…') : say('貼る', 'Pin it')}
+                      <svg class="icon" aria-hidden="true">
+                        <use href="#i-anchor" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                <div class="compose__ts" ref={tsEl} role="group" aria-label="Bot check" />
+                {error && (
+                  <p class="compose__error" id="note-error" role="alert">
+                    <span aria-hidden="true">⚠ </span>
+                    {pickL(ERRORS[error] ?? ERRORS.INTERNAL!)}
+                    {error === 'NETWORK' && (
+                      <button
+                        type="button"
+                        class="btn btn--ghost"
+                        style="min-height:30px;padding:4px 10px"
+                        onClick={submit}
+                      >
+                        {say('もう一度', 'Retry')}
+                      </button>
+                    )}
+                  </p>
+                )}
+                <div class="compose__rules" id="note-rules">
+                  <b>BEFORE YOU PIN</b>
+                  <span>{say('やさしい言葉で', 'Kind words only')}</span>
+                  <i aria-hidden="true">✦</i>
+                  <span>{say('リンクなし', 'No links')}</span>
+                  <i aria-hidden="true">✦</i>
+                  <span>{say('個人情報なし', 'No personal info')}</span>
+                  <br />
+                  {say(
+                    '番号は貼られたときに決まります。寄せ書きは通報でき、アーカイブの管理人が確認します。寄せ書きはファンが書いたもので、本人やCOVERのものではありません。',
+                    'Your number is given when the note lands. Notes can be reported and are checked by the archive keeper. Notes are written by fans, not by Aqua or COVER.',
+                  )}{' '}
+                  <a href="/privacy#board">{say('データの扱いについて', 'How we handle your data')}</a>
+                </div>
+                <svg class="compose__cat" viewBox="0 0 74 60" aria-hidden="true">
+                  <path
+                    d="M12 50c-4-14 2-28 12-34l-4-12 12 8c4-1 8-1 12 0l12-8-4 12c10 6 16 20 12 34z"
+                    fill="#fff"
+                    stroke="#F2A7CF"
+                    stroke-width="3"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M26 34q2 2 4 0M44 34q2 2 4 0M34 40q3 2 6 0"
+                    fill="none"
+                    stroke="#F2A7CF"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </div>
             )}
-          </div>
-        </div>
+          </form>
+        )}
 
         {paused && (
           <div class="board__resting card" role="status">
@@ -566,7 +679,7 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
           </div>
         )}
 
-        <div class="notes" aria-busy={loading || loadingAll ? 'true' : 'false'} aria-live="off">
+        <div class="notes" aria-busy={loading ? 'true' : 'false'} aria-live="off">
           {filtered.map((n) => {
             const st = style(n.crewNo);
             const u = undoable.get(n.id);
@@ -602,19 +715,8 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
                   <span class={`tape ${st.holder === 'tape' ? '' : st.holder}`} aria-hidden="true" />
                 )}
                 <h3 class="note__who" id={`n-${n.id}`}>
-                  <button
-                    type="button"
-                    class="note__trigger"
-                    disabled={n.pending}
-                    onClick={(e) => openReader(n.id, e.currentTarget)}
-                    aria-label={say(
-                      `Aqua Crew #${n.crewNo} の寄せ書きを読む`,
-                      `Read note from Aqua Crew #${n.crewNo}`,
-                    )}
-                  >
-                    Aqua Crew #{n.pending ? '…' : n.crewNo}
-                    <em lang="ja">あくあクルー</em>
-                  </button>
+                  Aqua Crew #{n.pending ? '…' : n.crewNo}
+                  <em lang="ja">あくあクルー</em>
                 </h3>
                 <p class="note__body">{n.body}</p>
                 {n.status === 'held' && (
@@ -623,20 +725,37 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
                 <div class="note__foot">
                   <time dateTime={n.createdAt}>{jstDate(n.createdAt)}</time>
                   {u ? (
-                    <button type="button" class="chip note__undo" onClick={() => undo(u)}>
+                    <button type="button" class="chip note__undo" onClick={() => void undo(u)}>
                       {say('取り消す', 'Undo')}
                     </button>
                   ) : (
-                    <span class="note__more" aria-hidden="true">
-                      {say('読む →', 'Read →')}
-                    </span>
+                    !n.mine &&
+                    n.status === 'visible' && (
+                      <button
+                        type="button"
+                        class={`note__flag${reporting?.id === n.id ? ' is-on' : ''}`}
+                        aria-label={
+                          reported.includes(n.id)
+                            ? say(`#${n.crewNo} は通報済み`, `Note #${n.crewNo} reported`)
+                            : say(`#${n.crewNo} を通報`, `Report note #${n.crewNo}`)
+                        }
+                        aria-expanded={reporting?.id === n.id}
+                        disabled={reported.includes(n.id)}
+                        onClick={(e) => openReport(n, e.currentTarget)}
+                      >
+                        <svg class="icon" aria-hidden="true">
+                          <use href="#i-flag" />
+                        </svg>
+                      </button>
+                    )
                   )}
                 </div>
               </article>
             );
           })}
-          {(loading || loadingAll) &&
-            Array.from({ length: notes.length ? 5 : 10 }, (_, i) => (
+          {loading &&
+            notes.length === 0 &&
+            Array.from({ length: 10 }, (_, i) => (
               <div
                 class="note note--skeleton skeleton"
                 style={`--tilt:${TILTS[i % 4]}deg`}
@@ -650,15 +769,18 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
             <SleepyScene />
             <p>
               {q
-                ? say('一致する寄せ書きがまだ見つかりません。', 'No loaded notes match that search.')
+                ? say('一致する寄せ書きが見つかりません。', 'No notes match that search.')
                 : say(
                     'まだ寄せ書きはありません。最初の一枚をどうぞ ⚓',
                     'No notes yet — be the first to pin one ⚓',
                   )}
             </p>
-            {q && cursor != null && (
-              <button type="button" class="btn btn--secondary" onClick={() => void loadAll()}>
-                {say('すべての寄せ書きを読み込んで探す', 'Load all notes to search')}
+            {!q && !paused && (
+              <button type="button" class="btn btn--primary" onClick={() => focusComposer(true)}>
+                {say('最初の一枚を貼る', 'Pin the first note')}
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-anchor" />
+                </svg>
               </button>
             )}
           </div>
@@ -671,282 +793,53 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
                 "Huh... the notes didn't load. *sharp breath*... press it one more time!",
               )}
             />
-            <button type="button" class="btn btn--secondary" onClick={() => load(notes.length === 0)}>
+            <button type="button" class="btn btn--secondary" onClick={() => void loadAllNotes()}>
               {say('もう一度', 'Try again')}
             </button>
           </div>
         )}
-
-        {cursor != null && !loading && !loadingAll && (
-          <div class="board__more">
-            {total != null && (
-              <p class="board__more-count">
-                {say(
-                  `${total.toLocaleString('en-US')}枚中 ${notes.length.toLocaleString('en-US')}枚を表示中`,
-                  `Showing ${notes.length.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} notes`,
-                )}
-              </p>
-            )}
-            <div class="board__more-acts">
-              <button type="button" class="btn btn--secondary" onClick={() => void load(false)}>
-                {say('さらに60枚読む', 'Load 60 more')}
-              </button>
-              <button type="button" class="btn btn--ghost" onClick={() => void loadAll()}>
-                {say('すべて表示', 'Show all')}
-              </button>
-            </div>
-          </div>
-        )}
       </section>
 
-      {/* ---------------- composer modal ---------------- */}
-      <dialog
-        ref={composeDlg}
-        class="board-modal composer-modal"
-        aria-labelledby="compose-modal-title"
-        onCancel={(e) => {
-          e.preventDefault();
-          closeCompose();
-        }}
-        onClick={(e) => {
-          if (e.target === e.currentTarget) closeCompose();
-        }}
-      >
-        <div class="board-modal__card">
-          <button
-            type="button"
-            class="board-modal__close"
-            onClick={closeCompose}
-            aria-label={say('閉じる', 'Close')}
-          >
-            <svg class="icon" aria-hidden="true">
-              <use href="#i-close" />
-            </svg>
-          </button>
-          <form class="compose" onSubmit={submit} noValidate>
-            <span class="compose__as" id="compose-modal-title" aria-live="polite">
-              あくあクルー <em>AQUA CREW #{preview != null ? preview.toLocaleString('en-US') : '…'}</em>
-            </span>
-            <label class="sr-only" for="note-body">
-              {say('あくあへのメッセージ', 'Your message for Aqua')}
-            </label>
-            <textarea
-              id="note-body"
-              class="compose__ta"
-              rows={5}
-              value={draft}
-              onInput={(e) => onInput((e.target as HTMLTextAreaElement).value)}
-              placeholder={say('あくあへのメッセージを書いてね…', 'Write your message for Aqua…')}
-              aria-describedby="note-count note-rules note-error"
-              aria-invalid={error ? 'true' : undefined}
-              maxLength={1200}
-            />
-            <div class="compose__row">
-              <span class={`compose__count${count > LIMITS.maxLen ? ' is-over' : ''}`} id="note-count">
-                <b>{count}</b> / {LIMITS.maxLen}
-                <span class="sr-only" aria-live="polite">
-                  {say(`${announceCount}文字`, `${announceCount} characters`)}
-                </span>
-              </span>
-              <button
-                type="submit"
-                class="btn btn--primary"
-                disabled={sending || count === 0 || count > LIMITS.maxLen}
-              >
-                {sending ? say('貼っています…', 'Pinning…') : say('貼る', 'Pin it')}
-                <svg class="icon" aria-hidden="true">
-                  <use href="#i-anchor" />
-                </svg>
-              </button>
-            </div>
-            <div class="compose__ts" ref={tsEl} role="group" aria-label="Bot check" />
-            {error && (
-              <p class="compose__error" id="note-error" role="alert">
-                <span aria-hidden="true">⚠ </span>
-                {pickL(ERRORS[error] ?? ERRORS.INTERNAL!)}
-                {error === 'NETWORK' && (
-                  <button
-                    type="button"
-                    class="btn btn--ghost"
-                    style="min-height:30px;padding:4px 10px"
-                    onClick={submit}
-                  >
-                    {say('もう一度', 'Retry')}
-                  </button>
-                )}
-              </p>
-            )}
-            <div class="compose__rules" id="note-rules">
-              <b>BEFORE YOU PIN</b>
-              <span>{say('やさしい言葉で', 'Kind words only')}</span>
-              <i aria-hidden="true">✦</i>
-              <span>{say('リンクなし', 'No links')}</span>
-              <i aria-hidden="true">✦</i>
-              <span>{say('個人情報なし', 'No personal info')}</span>
-              <br />
-              {say(
-                '番号は貼られたときに決まります。寄せ書きは通報でき、アーカイブの管理人が確認します。寄せ書きはファンが書いたもので、本人やCOVERのものではありません。',
-                'Your number is given when the note lands. Notes can be reported and are checked by the archive keeper. Notes are written by fans, not by Aqua or COVER.',
-              )}{' '}
-              <a href="/privacy#board">{say('データの扱いについて', 'How we handle your data')}</a>
-            </div>
-            <svg class="compose__cat" viewBox="0 0 74 60" aria-hidden="true">
-              <path
-                d="M12 50c-4-14 2-28 12-34l-4-12 12 8c4-1 8-1 12 0l12-8-4 12c10 6 16 20 12 34z"
-                fill="#fff"
-                stroke="#F2A7CF"
-                stroke-width="3"
-                stroke-linejoin="round"
-              />
-              <path
-                d="M26 34q2 2 4 0M44 34q2 2 4 0M34 40q3 2 6 0"
-                fill="none"
-                stroke="#F2A7CF"
-                stroke-width="3"
-                stroke-linecap="round"
-              />
-            </svg>
-          </form>
-        </div>
-      </dialog>
+      {!paused && (
+        <button
+          type="button"
+          class={`btn btn--primary board-fab${showFab ? ' is-shown' : ''}${isBgmActive ? ' has-bgm' : ''}`}
+          aria-hidden={!showFab}
+          tabIndex={showFab ? 0 : -1}
+          onClick={() => focusComposer(true)}
+        >
+          <svg class="icon" aria-hidden="true">
+            <use href="#i-anchor" />
+          </svg>
+          <span>{hasDraft ? say('つづきを貼る', 'Resume note') : say('寄せ書きを貼る', 'Pin a note')}</span>
+        </button>
+      )}
 
-      {/* ---------------- note reader modal ---------------- */}
+      {/* ---------------- report modal ---------------- */}
       <dialog
-        ref={readerDlg}
-        class="board-modal note-reader"
-        aria-labelledby="reader-title"
-        onKeyDown={onReaderKey}
+        ref={reportDlg}
+        class="board-modal report-modal"
+        aria-labelledby={reporting ? `rp-${reporting.id}` : undefined}
         onCancel={(e) => {
           e.preventDefault();
-          closeReader();
+          closeReport();
         }}
         onClick={(e) => {
-          if (e.target === e.currentTarget) closeReader();
+          if (e.target === e.currentTarget) closeReport();
         }}
       >
-        {activeNote && activeStyle && (
+        {reporting && (
           <div class="board-modal__card">
-            <button
-              type="button"
-              class="board-modal__close"
-              onClick={closeReader}
-              aria-label={say('閉じる', 'Close')}
-            >
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-close" />
-              </svg>
-            </button>
-            <article class="note note--reader" style={`--note-bg:${activeStyle.paper}`}>
-              {activeStyle.holder === 'pin' ? (
-                <svg class="pin" aria-hidden="true">
-                  <use href="#i-pin" />
-                </svg>
-              ) : (
-                <span
-                  class={`tape ${activeStyle.holder === 'tape' ? '' : activeStyle.holder}`}
-                  aria-hidden="true"
-                />
-              )}
-              <h3 class="note__who" id="reader-title">
-                Aqua Crew #{activeNote.crewNo}
-                <em lang="ja">あくあクルー</em>
-              </h3>
-              <p class="note__body">{activeNote.body}</p>
-              {activeNote.status === 'held' && (
-                <p class="note__held">
-                  {say(
-                    'ちょっとだけ確認中（あなたにだけ見えています）',
-                    'Waiting for a quick check (only you can see this)',
-                  )}
-                </p>
-              )}
-              <div class="note__foot">
-                <time dateTime={activeNote.createdAt}>{jstDate(activeNote.createdAt)}</time>
-                {(() => {
-                  const u = undoable.get(activeNote.id);
-                  const isReported = reported.includes(activeNote.id);
-                  return (
-                    <div class="note-reader__actions">
-                      {u && (
-                        <button
-                          type="button"
-                          class="chip note__undo"
-                          onClick={() => {
-                            void undo(u);
-                            closeReader();
-                          }}
-                        >
-                          {say('取り消す（10分）', 'Undo (10 min)')}
-                        </button>
-                      )}
-                      {!activeNote.mine && activeNote.status === 'visible' && (
-                        <button
-                          type="button"
-                          class={`note__flag${reporting === activeNote.id ? ' is-on' : ''}`}
-                          aria-label={
-                            isReported
-                              ? say(`#${activeNote.crewNo} は通報済み`, `Note #${activeNote.crewNo} reported`)
-                              : say(`#${activeNote.crewNo} を通報`, `Report note #${activeNote.crewNo}`)
-                          }
-                          aria-expanded={reporting === activeNote.id}
-                          disabled={isReported}
-                          onClick={() => setReporting((r) => (r === activeNote.id ? null : activeNote.id))}
-                        >
-                          <svg class="icon" aria-hidden="true">
-                            <use href="#i-flag" />
-                          </svg>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-              {reporting === activeNote.id && (
-                <ReportPopover
-                  note={activeNote}
-                  siteKey={siteKey}
-                  onClose={() => setReporting(null)}
-                  onDone={() => {
-                    const next = [...reported, activeNote.id].slice(-200);
-                    setReported(next);
-                    write(KEYS.boardReported, next);
-                  }}
-                />
-              )}
-            </article>
-            <nav class="note-reader__nav" aria-label={say('寄せ書きの移動', 'Navigate notes')}>
-              <button
-                type="button"
-                class="btn btn--secondary"
-                disabled={readIndex <= 0}
-                onClick={() => {
-                  setReporting(null);
-                  setReadingId(filtered[readIndex - 1]!.id);
-                }}
-              >
-                <svg class="icon note-reader__chev--prev" aria-hidden="true">
-                  <use href="#i-chevron" />
-                </svg>
-                {say('前へ', 'Prev')}
-              </button>
-              <span class="note-reader__pos">
-                {readIndex + 1} / {filtered.length}
-              </span>
-              <button
-                type="button"
-                class="btn btn--secondary"
-                disabled={readIndex >= filtered.length - 1}
-                onClick={() => {
-                  setReporting(null);
-                  setReadingId(filtered[readIndex + 1]!.id);
-                }}
-              >
-                {say('次へ', 'Next')}
-                <svg class="icon" aria-hidden="true">
-                  <use href="#i-chevron" />
-                </svg>
-              </button>
-            </nav>
+            <ReportPopover
+              note={reporting}
+              siteKey={siteKey}
+              onClose={closeReport}
+              onDone={() => {
+                const next = [...reported, reporting.id].slice(-200);
+                setReported(next);
+                write(KEYS.boardReported, next);
+              }}
+            />
           </div>
         )}
       </dialog>
@@ -976,38 +869,13 @@ function ReportPopover({
   const ts = useRef<Widget | null>(null);
 
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
     if (siteKey && tsEl.current)
       mountTurnstile(tsEl.current, siteKey, L)
         .then((w) => (ts.current = w))
         .catch(() => undefined);
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-      }
-      if (e.key === 'Tab' && ref.current) {
-        const f = Array.from(
-          ref.current.querySelectorAll<HTMLElement>('input,textarea,button:not([disabled])'),
-        );
-        const first = f[0];
-        const last = f[f.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last?.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first?.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey, true);
     return () => {
-      document.removeEventListener('keydown', onKey, true);
       ts.current?.destroy();
-      prev?.focus?.();
     };
   }, []);
 
@@ -1039,13 +907,7 @@ function ReportPopover({
   }
 
   return (
-    <div
-      class="popover report-pop"
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={`rp-${note.id}`}
-    >
+    <div class="popover report-pop" ref={ref}>
       {state === 'done' ? (
         <p role="status" class="maru">
           {say('ありがとう。管理人が確認します。', 'Thank you — the keeper will check it.')}

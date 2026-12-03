@@ -17,6 +17,15 @@ Chronological engineering log of audits, plans, changes, and verifications start
   - Mobile (`390x844`): `60` initial notes in `2` columns (`6,445.23 px`, `7.637x` viewport), Note `#140` visible immediately below `.board__head` (plus a final `.board__find { flex: 1 1 100% }` mobile tweak afterwards).
 - Post-edit checks: `npm run lint`, `npm run contrast`, `npm run typecheck` (`0` errors, `0` warnings, `0` hints across `188` files), and `npx vitest run --fileParallelism=false` (`7` test files, `76` tests passed).
 
+### 2. Inline Top-of-Board Composer & Direct-View Full Notes on `/messages`
+
+- Replaced the modal composer and click-to-open Note Reader on `/messages` (`src/pages/messages.astro`, `src/components/board/BoardApp.tsx`, `src/styles/sections.css`) with an inline composer and full-message wall:
+  - **Inline top-of-board composer (`.board-composer`):** Switched `<BoardApp>` to `client:load` and placed an expandable prompt card directly below `.board__head` with an empty quick-input field that expands on focus/typing (lazy-mounting Turnstile only when expanded, collapsing via `Escape` or `Collapse`), paired with a scroll-triggered `.board-fab` return pill above `.dock`/`.bgm`.
+  - **Immediate full-wall loading & direct-view notes:** Replaced paginated `load`/`loadAll` + `.board__more` (`Load 60 more` / `Show all`) with `loadAllNotes()` so all notes stream in immediately, removed `-webkit-line-clamp` truncation and `.note__trigger` / `<dialog class="board-modal note-reader">`, and adjusted masonry `.notes` columns (`4` at `>= 1120px`, `3` at `<= 1119px`, `2` at `<= 859px`, `1` at `<= 559px`).
+  - **Footer actions & report dialog:** Kept author `Undo` and `.note__flag` directly in each note's footer, hosting `ReportPopover` inside `<dialog class="board-modal report-modal">`.
+- Post-edit checks: `npm run lint`, `npm run contrast`, `npm run typecheck` (`0` errors, `0` warnings, `0` hints across `188` files), and `npx vitest run --fileParallelism=false` (`7` test files, `76` tests passed).
+- Verified locally on `http://localhost:4322/messages` (`npm run keeper:preview` PGlite DB, `0` horizontal overflow, `0` console/page errors): all `132` `article.note` items (`129` visible + `3` under-review) loaded immediately in full across `4` desktop columns (`1366x800`, `283–287px`) and `1` mobile column (`390x844`, `316–320px`) with `0` `.note__trigger` / `.note-reader` elements, `.report-modal` Cancel/Escape focus return verified, and `.board-fab` clearing the mobile dock by `28px`.
+
 ## 2026-12-02
 
 ### 1. Branch Sync (`claude/compassionate-hopper-uzzc03` → `main`)
