@@ -4,6 +4,19 @@ Chronological engineering log of audits, plans, changes, and verifications start
 
 ---
 
+## 2026-12-03
+
+### 1. Option 1 Yosegaki Wall Implementation on `/messages`
+
+- Replaced the 2-column infinite-scroll layout on `/messages` (`src/components/board/BoardApp.tsx`, `src/styles/sections.css`) with a full-width Yosegaki Wall:
+  - **Controls strip & modal composer:** Removed the permanent left-column composer form and `IntersectionObserver` auto-scroll `sentinel`, adding `.board__controls` with quick find (`#board-find-input`), `NEWEST` / `RANDOM` sort toggles, and a `Pin a note` trigger that opens `<dialog class="board-modal composer-modal">` (lazy-mounting Cloudflare Turnstile only when open).
+  - **Responsive CSS Grid cards:** Switched `.notes` from CSS multi-column flow to left-to-right CSS Grid (`5` columns at `>= 1120px`, `4` at `<= 1119px`, `3` at `<= 859px`, `2` at `<= 599px`) with `.note--wall` line clamping (`4` lines on desktop/tablet, `3` lines on `<= 599px`), stretched-link `.note__trigger` cards, and pagination (`limit: 60`, `.board__more` with `Load 60 more` / `Show all`).
+  - **Note Reader modal:** Added `<dialog class="board-modal note-reader">` showing full un-clamped note text, `← Prev` / `Next →` buttons and `ArrowLeft` / `ArrowRight` / `Escape` keyboard navigation, inline `ReportPopover`, author Undo action, and `document.body.classList.toggle('has-modal', ...)` so the fixed bottom dock slides out of the way while dialogs are open.
+- Verified locally on `http://localhost:4322/messages` (`npm run keeper:preview` PGlite DB, 0 JS console/page errors):
+  - Desktop (`1366x800`): `60` initial notes in `5` columns (`3,245.22 px`, `4.057x` viewport); `Show all` loaded `132` `article.note` items (`5,437.66 px`, `6.797x` viewport); Reader modal, Composer modal, and `#120` quick find verified.
+  - Mobile (`390x844`): `60` initial notes in `2` columns (`6,445.23 px`, `7.637x` viewport), Note `#140` visible immediately below `.board__head` (plus a final `.board__find { flex: 1 1 100% }` mobile tweak afterwards).
+- Post-edit checks: `npm run lint`, `npm run contrast`, `npm run typecheck` (`0` errors, `0` warnings, `0` hints across `188` files), and `npx vitest run --fileParallelism=false` (`7` test files, `76` tests passed).
+
 ## 2026-12-02
 
 ### 1. Branch Sync (`claude/compassionate-hopper-uzzc03` → `main`)
