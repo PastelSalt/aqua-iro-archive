@@ -5,7 +5,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { lang } from '../../lib/prefs';
-import { KEYS, read, write } from '../../lib/storage';
+import { KEYS, read, remove, write } from '../../lib/storage';
 import { track } from '../../lib/analytics';
 
 type Step = {
@@ -170,13 +170,10 @@ export default function Tour() {
   const L = lang.value;
   const pick = (t: [string, string]) => (L === 'ja' ? t[0] : t[1]);
 
-  // start after the splash is gone (or right away when it was already seen this session)
+  // run the onboarding tour only when requested via HELP → Replay the tour (keeps first visits & crawlers unblocked)
   useEffect(() => {
     if (read<boolean>(KEYS.tourDone, false)) return;
-    // on a phone the tour covers most of the screen (and in-app browsers such as X's put their own bar over
-    // the bottom of the page), so a first visit doesn't open it by itself; HELP → Replay still does
-    const phone = window.matchMedia('(max-width: 700px)').matches;
-    if (phone && !read<number>(KEYS.tourReplay, 0, 'session')) return;
+    if (!read<number>(KEYS.tourReplay, 0, 'session')) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // the splash fades out for 700 ms after it marks itself seen
     const begin = () =>
@@ -248,6 +245,7 @@ export default function Tour() {
 
   function end(skipped: boolean) {
     write(KEYS.tourDone, true);
+    remove(KEYS.tourReplay, 'session');
     track('tour', { done: skipped ? `skip@${steps[i ?? 0]?.id}` : 'finish' });
     setI(null);
   }

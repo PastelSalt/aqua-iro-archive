@@ -155,8 +155,9 @@ export default function HelpDrawer({ makerLogo, makerUrl }: { makerLogo: string;
     track('tour_replay');
     remove(KEYS.tourDone);
     write(KEYS.replay, 1, 'session');
-    write(KEYS.tourReplay, 1, 'session'); // phones only run the tour when asked for it (Tour.tsx)
-    location.reload();
+    write(KEYS.tourReplay, 1, 'session'); // run splash & tour on Home when requested
+    if (location.pathname === '/') location.reload();
+    else location.href = '/';
   }
 
   return (

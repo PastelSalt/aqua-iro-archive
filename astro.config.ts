@@ -5,6 +5,7 @@ import preact from '@astrojs/preact';
 import sitemap from '@astrojs/sitemap';
 
 const SITE = process.env.SITE_URL ?? 'https://aqua-iro-archive.vercel.app';
+const BUILD_ISO = new Date().toISOString();
 
 export default defineConfig({
   site: SITE,
@@ -17,6 +18,7 @@ export default defineConfig({
     preact(),
     sitemap({
       filter: (page) => !page.includes('/keeper') && !page.includes('/api/') && !page.endsWith('/gift'),
+      serialize: (item) => ({ ...item, lastmod: BUILD_ISO }),
     }),
   ],
   trailingSlash: 'never',

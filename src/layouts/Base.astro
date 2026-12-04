@@ -111,7 +111,7 @@ const ld = {
 ---
 
 <!doctype html>
-<html lang="ja" data-motion="on" data-lang="ja" translate="no">
+<html lang="ja" data-motion="on" data-lang="ja" data-splash="seen" translate="no">
   <head>
     <meta charset="utf-8" />
     <!-- the site ships both languages with its own JP/EN toggle; browser auto-translate garbles names and breaks islands -->
@@ -157,13 +157,13 @@ const ld = {
           const l = s.lang ?? ((navigator.language || '').startsWith('ja') ? 'ja' : 'en');
           if (d.dataset.lang !== l) d.dataset.lang = l;
           if (d.lang !== l) d.lang = l;
-          // splash once per browser session, and again when HELP replays the tour
+          // splash runs only when HELP replays the intro/tour, so first-visit and crawlers see content immediately
           let ss = null;
           try {
             ss = sessionStorage;
           } catch {}
-          if (ss && ss.getItem('aia:splash') === '1' && ss.getItem('aia:replay') !== '1')
-            d.dataset.splash = 'seen';
+          if (ss && ss.getItem('aia:replay') === '1') delete d.dataset.splash;
+          else d.dataset.splash = 'seen';
         };
         a();
         document.addEventListener('astro:after-swap', a);
@@ -190,7 +190,7 @@ const ld = {
     <div class="waves" aria-hidden="true"></div>
     <Motifs />
     <Sprite />
-    <Splash />
+    {chapter === 'home' && <Splash />}
     <div class="site">
       <LogoTab />
       <slot />

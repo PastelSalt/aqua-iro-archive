@@ -39,7 +39,7 @@ const TIPS = [
 ---
 
 <div class="splash" data-splash-root role="status" aria-live="polite" data-beat="load">
-  <div class="splash__kv" aria-hidden="true" style={kv ? `background-image:url(${kv.src})` : undefined}></div>
+  <div class="splash__kv" aria-hidden="true" data-kv={kv?.src}></div>
 
   <!-- beat 1: the studio card -->
   <div class="splash__studio" aria-hidden="true">
@@ -48,14 +48,14 @@ const TIPS = [
       <small>
         <span lang="ja">制作</span> · presented by
       </small>
-      <Image src={moekoworks} alt="" height={56} densities={[1, 2]} loading="eager" />
+      <Image src={moekoworks} alt="" height={56} densities={[1, 2]} loading="lazy" />
     </div>
   </div>
 
   <!-- beat 2: the harbour -->
   <div class="splash__load">
     <div class="splash__brand">
-      <Image src={channel} alt="湊あくあ Minato Aqua Ch." width={320} densities={[1, 2]} loading="eager" />
+      <Image src={channel} alt="湊あくあ Minato Aqua Ch." width={320} densities={[1, 2]} loading="lazy" />
       <small>AQUA IRO ARCHIVE</small>
     </div>
     <p class="splash__nowloading" aria-hidden="true">
@@ -126,7 +126,7 @@ const TIPS = [
         Made by
       </span>
     </small>
-    <Image src={moekoworks} alt="Moeko Works" height={40} densities={[1, 2]} loading="eager" />
+    <Image src={moekoworks} alt="Moeko Works" height={40} densities={[1, 2]} loading="lazy" />
   </a>
   <button type="button" class="btn btn--secondary splash__skip" data-splash-skip>
     <span data-l="ja" lang="ja">
@@ -150,6 +150,8 @@ const TIPS = [
   const root = document.querySelector<HTMLElement>('[data-splash-root]');
   const html = document.documentElement;
   if (root && html.dataset.splash !== 'seen') {
+    const kvEl = root.querySelector<HTMLElement>('.splash__kv[data-kv]');
+    if (kvEl?.dataset.kv) kvEl.style.backgroundImage = `url(${kvEl.dataset.kv})`;
     const motion = () => html.dataset.motion === 'on';
     // the full version (studio card + title screen) on the first-ever visit, or when HELP replays the tour
     let replay = false;
