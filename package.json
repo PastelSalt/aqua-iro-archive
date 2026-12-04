@@ -49,7 +49,7 @@
     "@phosphor-icons/core": "2.1.1",
     "@preact/signals": "2.11.3",
     "@vercel/functions": "3.9.11",
-    "astro": "7.3.8",
+    "astro": "7.4.14",
     "better-auth": "1.7.7",
     "budoux": "0.9.3",
     "drizzle-orm": "0.45.4",
@@ -61,7 +61,7 @@
     "uplot": "1.6.32",
     "uqr": "0.1.3",
     "web-vitals": "6.2.3",
-    "ws": "8.22.0"
+    "ws": "8.23.1"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.10",
@@ -83,6 +83,7 @@
   },
   "overrides": {
     "path-to-regexp@<6.3.0": "6.3.0",
+    "tar@<=8.0.1": "8.1.2",
     "@vercel/cli-config": {
       "zod": "4.6.6"
     }

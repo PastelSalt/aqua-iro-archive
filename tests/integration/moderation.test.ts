@@ -76,6 +76,11 @@ describe('keeper moderation (§11.3)', () => {
     expect((await notesList(db, { q: '100%' })).length).toBe(1);
     expect((await notesList(db, { q: '%' })).length).toBe(1);
   });
+  it('notesList ignores invalid date bounds instead of throwing Postgres 22007 errors', async () => {
+    const a = await post('valid note with date guard', '9.9.9.3');
+    const res = await notesList(db, { from: 'not-a-date', to: '2026-02-31' });
+    expect(res.map((x) => x.id)).toEqual([a.id]);
+  });
   it('boardStats aggregates 30-day note and report series without losing counts', async () => {
     const a = await post('visible note', '9.1.1.1');
     await post('中の人の話', '9.1.1.2');

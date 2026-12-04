@@ -3,12 +3,12 @@ import { defineMiddleware } from 'astro:middleware';
 
 export const onRequest = defineMiddleware(async (ctx, next) => {
   if (ctx.isPrerendered) return next();
-  const p = ctx.url.pathname;
-  const isKeeperPage = p.startsWith('/keeper');
-  const open = p.startsWith('/keeper/login') || p.startsWith('/keeper/two-factor');
+  const p = ctx.url.pathname.replace(/\/+$/, '') || '/';
+  const isKeeperPage = p === '/keeper' || p.startsWith('/keeper/');
+  const open = p === '/keeper/login' || p === '/keeper/two-factor';
   const needsAdmin =
     (isKeeperPage && !open) || p.startsWith('/api/admin') || p.startsWith('/_actions/keeper.');
-  const needsSession = p.startsWith('/keeper/two-factor/setup');
+  const needsSession = p === '/keeper/two-factor/setup';
   // `astro dev` with KEEPER_PREVIEW=1 only (compiled out of builds): a stand-in admin, no sign-in
   if (import.meta.env.DEV && (needsAdmin || needsSession)) {
     const { keeperPreview, PREVIEW_ADMIN } = await import('./server/dev/preview');
@@ -33,6 +33,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
   if (isKeeperPage || p.startsWith('/api/admin')) {
     res.headers.set('Cache-Control', 'no-store');
     res.headers.set('X-Robots-Tag', 'noindex, nofollow');
+    res.headers.set('Cross-Origin-Resource-Policy', 'same-origin');
   }
   return res;
 });

@@ -13,6 +13,7 @@ import { dbTx } from './db/pool';
 import * as schema from './db/schema';
 import { rows } from './db/types';
 import { alertLater } from './alerts';
+import { clientIp, maskIpPrefix } from './ip';
 
 const SITE = (import.meta.env.SITE ?? 'https://aqua-iro-archive.vercel.app').replace(/\/$/, '');
 
@@ -43,10 +44,18 @@ export function authOptions(opts: { allowSignUp?: boolean } = {}) {
     rateLimit: {
       enabled: true,
       storage: 'database' as const,
-      customRules: { '/sign-in/email': { window: 600, max: 5 }, '/two-factor/*': { window: 600, max: 10 } },
+      customRules: {
+        '/sign-in/email': { window: 600, max: 5 },
+        '/two-factor/*': { window: 600, max: 10 },
+        '/change-password': { window: 600, max: 5 },
+        '/two-factor/generate-backup-codes': { window: 600, max: 5 },
+      },
     },
     trustedOrigins: [SITE, BETTER_AUTH_URL ?? SITE].filter(Boolean) as string[],
-    advanced: { useSecureCookies: SITE.startsWith('https://'), cookiePrefix: 'aia-keeper' },
+    advanced: {
+      useSecureCookies: (BETTER_AUTH_URL ?? SITE).startsWith('https://'),
+      cookiePrefix: 'aia-keeper',
+    },
     plugins: [twoFactor({ issuer: 'Aqua Iro Archive' })],
     hooks: {
       after: createAuthMiddleware(async (ctx) => {
@@ -54,10 +63,10 @@ export function authOptions(opts: { allowSignUp?: boolean } = {}) {
         const ok =
           !!ctx.context.newSession ||
           !!(ctx.context.returned as { twoFactorRedirect?: boolean } | undefined)?.twoFactorRedirect;
-        const ip = ctx.request?.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '';
+        const ip = clientIp(ctx.request?.headers);
         const country = ctx.request?.headers.get('x-vercel-ip-country') ?? '??';
         await db.execute(
-          sql`INSERT INTO admin_actions (action, detail) VALUES (${ok ? 'login' : 'login_failed'}::admin_action_kind, ${JSON.stringify({ country, ipPrefix: ip.split('.').slice(0, 2).join('.') })}::jsonb)`,
+          sql`INSERT INTO admin_actions (action, detail) VALUES (${ok ? 'login' : 'login_failed'}::admin_action_kind, ${JSON.stringify({ country, ipPrefix: maskIpPrefix(ip) })}::jsonb)`,
         );
         if (ok) alertLater(DISCORD_WEBHOOK_URL, `🔐 Keeper sign-in step passed (${country})`);
         else {

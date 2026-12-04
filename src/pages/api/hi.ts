@@ -9,13 +9,23 @@
  */
 import type { APIRoute } from 'astro';
 import { db } from '../../server/db/http';
-import { BOT_UA, insertEvents, localDay, parseBeacon, saltFor, visitorHash } from '../../server/analytics';
+import {
+  BOT_UA,
+  insertEvents,
+  ipHash,
+  localDay,
+  parseBeacon,
+  saltFor,
+  visitorHash,
+} from '../../server/analytics';
+import { clientIp } from '../../server/ip';
 
 export const prerender = false;
 
 const WINDOW_MS = 5 * 60_000;
-const MAX_EVENTS_PER_WINDOW = 200; // per visitor per function instance (best effort)
+const MAX_EVENTS_PER_WINDOW = 200; // per visitor IP per function instance (best effort)
 const buckets = new Map<string, { start: number; count: number }>();
+export const _resetHiBuckets = () => buckets.clear();
 function overLimit(key: string, n: number) {
   const now = Date.now();
   if (buckets.size > 5000) for (const [k, b] of buckets) if (now - b.start > WINDOW_MS) buckets.delete(k);
@@ -41,13 +51,20 @@ export function environmentOf(host: string, vercelEnv = process.env.VERCEL_ENV) 
   if (vercelEnv === 'production' || vercelEnv === 'preview') return vercelEnv;
   return host.split(':')[0] === SITE_HOST ? 'production' : 'development';
 }
-function sameSite(origin: string | null, host: string) {
-  if (!origin) return true; // older browsers omit Origin on same-origin beacons
+function sameHost(rawUrl: string | null, host: string): boolean {
+  if (!rawUrl) return false;
   try {
-    return new URL(origin).host === host;
+    return new URL(rawUrl).host === host;
   } catch {
     return false; // "null" (sandboxed frames, file://) or junk
   }
+}
+function sameSite(request: Request, host: string) {
+  const origin = request.headers.get('origin');
+  if (origin) return sameHost(origin, host);
+  // Older browsers may omit Origin on beacons, but still send Sec-Fetch-Site and/or same-origin Referer
+  if (request.headers.get('sec-fetch-site') === 'same-origin') return true;
+  return sameHost(request.headers.get('referer'), host);
 }
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
@@ -59,7 +76,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     if (!ua || BOT_UA.test(ua)) return dropped('bot');
     // signed in to the Keeper (better-auth session cookie, with or without the __Secure- prefix)
     if (/aia-keeper\.session_token=/.test(cookies)) return dropped('keeper');
-    if (!sameSite(request.headers.get('origin'), host)) return dropped('origin');
+    if (!sameSite(request, host)) return dropped('origin');
     const text = await request.text();
     if (text.length > 16 * 1024) return dropped('body');
     let body: unknown;
@@ -77,10 +94,11 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       ownHost: host.split(':')[0] ?? '',
     });
     if (!list.length) return answer(`dropped:empty; env=${env}`);
-    const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || clientAddress || '';
+    const ip = clientIp(request.headers, clientAddress);
     const d = db();
-    const vh = visitorHash(await saltFor(d, localDay()), ip, ua);
-    if (overLimit(vh, list.length)) return dropped('limit');
+    const salt = await saltFor(d, localDay());
+    if (overLimit(ipHash(salt, ip), list.length)) return dropped('limit');
+    const vh = visitorHash(salt, ip, ua);
     for (const row of list) row.visitorHash = vh;
     await insertEvents(d, list);
     return answer(`ok:${list.length}; env=${env}`);

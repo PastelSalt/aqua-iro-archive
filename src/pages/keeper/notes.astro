@@ -7,15 +7,15 @@ import Keeper from '../../layouts/Keeper.astro';
 import PageHead from '../../components/keeper/PageHead.astro';
 import KIcon from '../../components/keeper/KIcon.astro';
 import { dbTx } from '../../server/db/pool';
-import { notesList } from '../../server/board/moderation';
+import { cleanIsoDate, notesList } from '../../server/board/moderation';
 import { dateTime, ago, num, STATUS_LABEL, heldReason } from '../../lib/keeper-format';
 export const prerender = false;
 const q = Astro.url.searchParams;
 const f = {
   status: q.get('status') ?? '',
   q: q.get('q') ?? '',
-  from: q.get('from') ?? '',
-  to: q.get('to') ?? '',
+  from: cleanIsoDate(q.get('from')) ?? '',
+  to: cleanIsoDate(q.get('to')) ?? '',
 };
 const list = await notesList(dbTx() as never, {
   status: f.status || undefined,

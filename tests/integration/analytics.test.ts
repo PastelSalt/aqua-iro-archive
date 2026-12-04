@@ -22,7 +22,8 @@ import { rows, type DB } from '../../src/server/db/types';
 
 let db: DB;
 vi.mock('../../src/server/db/http', () => ({ db: () => db }));
-const { POST, environmentOf } = await import('../../src/pages/api/hi');
+vi.mock('astro:env/server', () => ({ CRON_SECRET: 'test-cron-secret' }));
+const { POST, environmentOf, _resetHiBuckets } = await import('../../src/pages/api/hi');
 const { GET: GET_HEALTH } = await import('../../src/pages/api/health');
 
 const UA_PHONE =
@@ -40,6 +41,7 @@ const ctx = (ua: string, ip: string, environment = 'production') => ({
 beforeEach(async () => {
   ({ db } = await freshDb());
   _resetSaltCache();
+  _resetHiBuckets();
 });
 
 /** One visit: page views on `paths` (30 s visible on the first), plus extra events, `daysAgo` days back. */
@@ -262,9 +264,38 @@ describe('POST /api/hi', () => {
     expect(await stored()).toBe(0);
   });
 
-  it('accepts a beacon without an Origin header (older browsers)', async () => {
-    const r = await beacon(good, { origin: '' });
-    expect(r.headers.get('X-Track')).toMatch(/^ok:1/);
+  it('drops a beacon missing Origin when Sec-Fetch-Site and Referer are missing, but allows same-origin headers', async () => {
+    const missing = await beacon(good, { origin: '' });
+    expect(missing.headers.get('X-Track')).toMatch(/^dropped:origin/);
+    expect(await stored()).toBe(0);
+
+    const withFetchSite = await beacon(good, { origin: '', 'sec-fetch-site': 'same-origin' });
+    expect(withFetchSite.headers.get('X-Track')).toMatch(/^ok:1/);
+
+    const withReferer = await beacon(good, { origin: '', referer: `https://${HOST}/about` });
+    expect(withReferer.headers.get('X-Track')).toMatch(/^ok:1/);
+    expect(await stored()).toBe(2);
+  });
+
+  it('throttles by IP even when User-Agent rotates across requests', async () => {
+    const batch = {
+      v: 'visit-rate-test',
+      d: 'desktop',
+      l: 'en',
+      e: Array.from({ length: 25 }, () => ({ t: 'page_view', p: '/' })),
+    };
+    for (let i = 0; i < 8; i++) {
+      const r = await beacon(batch, {
+        'x-vercel-forwarded-for': '203.0.113.77',
+        'user-agent': `${UA_PC} Run/${i}`,
+      });
+      expect(r.headers.get('X-Track')).toMatch(/^ok:25/);
+    }
+    const blocked = await beacon(batch, {
+      'x-vercel-forwarded-for': '203.0.113.77',
+      'user-agent': `${UA_PC} Run/8`,
+    });
+    expect(blocked.headers.get('X-Track')).toMatch(/^dropped:limit/);
   });
 
   it("counts visits to the site's own domain as production even without VERCEL_ENV", () => {
@@ -282,13 +313,33 @@ describe('POST /api/hi', () => {
     expect(salts!.n).toBe(0);
   });
 
-  it('GET /api/health answers ok and verifies DB connectivity with ?db=1', async () => {
-    const plain = (await GET_HEALTH({ url: new URL(`https://${HOST}/api/health`) } as never)) as Response;
+  it('GET /api/health answers ok publicly and gates ?db=1 behind CRON_SECRET', async () => {
+    const plain = (await GET_HEALTH({
+      url: new URL(`https://${HOST}/api/health`),
+      request: new Request(`https://${HOST}/api/health`),
+    } as never)) as Response;
     expect(plain.status).toBe(200);
     expect(await plain.json()).toMatchObject({ ok: true });
 
+    const noAuth = (await GET_HEALTH({
+      url: new URL(`https://${HOST}/api/health?db=1`),
+      request: new Request(`https://${HOST}/api/health?db=1`),
+    } as never)) as Response;
+    expect(noAuth.status).toBe(401);
+
+    const badAuth = (await GET_HEALTH({
+      url: new URL(`https://${HOST}/api/health?db=1`),
+      request: new Request(`https://${HOST}/api/health?db=1`, {
+        headers: { authorization: 'Bearer wrong-secret-123' },
+      }),
+    } as never)) as Response;
+    expect(badAuth.status).toBe(401);
+
     const withDb = (await GET_HEALTH({
       url: new URL(`https://${HOST}/api/health?db=1`),
+      request: new Request(`https://${HOST}/api/health?db=1`, {
+        headers: { authorization: 'Bearer test-cron-secret' },
+      }),
     } as never)) as Response;
     expect(withDb.status).toBe(200);
     const body = (await withDb.json()) as { ok: boolean; dbMs?: number };

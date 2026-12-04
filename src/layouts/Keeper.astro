@@ -20,6 +20,7 @@ interface Props {
 }
 const { title, active, bare = false } = Astro.props;
 const admin = Astro.locals.admin;
+if (!bare && !admin) return Astro.redirect('/keeper/login');
 const counts = bare ? null : await attention(dbTx() as never).catch(() => null);
 const NAV: {
   label?: string;

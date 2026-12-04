@@ -96,12 +96,11 @@ export const keeper = {
     }),
     handler: async (input, ctx) => {
       const { actor, db } = await requireAdmin(ctx);
-      if (input.kind === 'regex')
-        try {
-          new RegExp(input.term, 'iu');
-        } catch {
-          throw new ActionError({ code: 'BAD_REQUEST', message: 'Invalid regular expression' });
-        }
+      if (input.kind === 'regex') {
+        const { validateSafeRegex } = await import('../server/board/safe-regex');
+        const err = validateSafeRegex(input.term);
+        if (err) throw new ActionError({ code: 'BAD_REQUEST', message: err });
+      }
       const d = db as { execute: (q: unknown) => Promise<unknown> };
       await d.execute(
         sql`INSERT INTO blocked_terms (term, kind, action, note) VALUES (${input.term}, ${input.kind}, ${input.action}, ${input.note ?? null}) ON CONFLICT (term, kind) DO UPDATE SET action = EXCLUDED.action, note = EXCLUDED.note`,

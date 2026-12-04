@@ -116,6 +116,14 @@ export async function queue(db: DB, tab: 'reported' | 'held'): Promise<QueueItem
   );
 }
 
+/** Validate strict YYYY-MM-DD calendar strings so malformed inputs never trigger Postgres 22007 errors. */
+export function cleanIsoDate(v?: string | null): string | null {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const parsed = new Date(`${v}T00:00:00Z`);
+  if (!Number.isFinite(parsed.getTime())) return null;
+  return parsed.toISOString().slice(0, 10) === v ? v : null;
+}
+
 export async function notesList(
   db: DB,
   f: { status?: string; q?: string; from?: string; to?: string; limit?: number },
@@ -124,6 +132,8 @@ export async function notesList(
     f.status && ['visible', 'held', 'under_review', 'removed'].includes(f.status) ? f.status : null;
   const crew = f.q && /^#?\d+$/.test(f.q.trim()) ? Number(f.q.replace('#', '')) : null;
   const text = f.q && crew === null ? `%${f.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
+  const from = cleanIsoDate(f.from);
+  const to = cleanIsoDate(f.to);
   return rows<QueueItem & { removed_reason: string | null }>(
     await db.execute(sql`
       SELECT id, crew_no, body, status, held_reason, created_at, approved_at, report_count, removed_reason
@@ -131,8 +141,8 @@ export async function notesList(
       WHERE (${status}::text IS NULL OR status::text = ${status})
         AND (${crew}::int IS NULL OR crew_no = ${crew})
         AND (${text}::text IS NULL OR body ILIKE ${text})
-        AND (${f.from ?? null}::date IS NULL OR created_at >= ${f.from ?? null}::date)
-        AND (${f.to ?? null}::date IS NULL OR created_at < (${f.to ?? null}::date + 1))
+        AND (${from}::date IS NULL OR created_at >= ${from}::date)
+        AND (${to}::date IS NULL OR created_at < (${to}::date + 1))
       ORDER BY crew_no DESC LIMIT ${Math.min(500, f.limit ?? 100)}`),
   );
 }

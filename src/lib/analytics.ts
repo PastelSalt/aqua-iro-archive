@@ -90,7 +90,7 @@ export function flush(): void {
   clearTimeout(timer);
   timer = undefined;
   if (!browser || !queue.length) return;
-  const events = queue.splice(0, 50);
+  const events = queue.splice(0, 25);
   if (optedOut()) {
     log('opted out on this browser: not sent', events);
     return;

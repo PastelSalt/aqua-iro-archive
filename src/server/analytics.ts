@@ -66,6 +66,10 @@ export const _resetSaltCache = () => salts.clear();
 export function visitorHash(salt: string, ip: string, ua: string) {
   return createHmac('sha256', salt).update(`${ip}|${ua}`).digest('hex').slice(0, 32);
 }
+/** Daily IP-only HMAC used for abuse throttling so User-Agent rotation cannot reset the bucket. */
+export function ipHash(salt: string, ip: string) {
+  return createHmac('sha256', salt).update(ip).digest('hex').slice(0, 32);
+}
 export function browserOf(ua: string) {
   if (/\bLine\//i.test(ua)) return 'LINE app';
   if (/Instagram/i.test(ua)) return 'Instagram app';
@@ -146,7 +150,7 @@ export function parseBeacon(
     environment: ctx.environment,
   };
   const out: EventRow[] = [];
-  for (const raw of (b.e as unknown[]).slice(0, 50)) {
+  for (const raw of (b.e as unknown[]).slice(0, 25)) {
     const e = raw as Record<string, unknown> | null;
     if (!e || typeof e !== 'object' || typeof e.t !== 'string' || !EVENTS.has(e.t)) continue;
     let props: Record<string, string | number | boolean> | null = null;

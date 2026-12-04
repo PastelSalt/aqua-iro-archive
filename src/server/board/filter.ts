@@ -3,6 +3,7 @@ import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from 'o
 import { blockedTerms } from '../db/schema';
 import type { DB } from '../db/types';
 import { compareForm } from '../../lib/text/normalize';
+import { validateSafeRegex } from './safe-regex';
 
 let english: RegExpMatcher | null = null;
 function englishMatcher(): RegExpMatcher {
@@ -37,7 +38,10 @@ export function _resetTermsCache() {
 
 function termMatches(t: Term, raw: string, cmp: string): boolean {
   try {
-    if (t.kind === 'regex') return new RegExp(t.term, 'iu').test(raw.normalize('NFKC'));
+    if (t.kind === 'regex') {
+      if (validateSafeRegex(t.term)) return false;
+      return new RegExp(t.term, 'iu').test(raw.normalize('NFKC'));
+    }
     const needle = compareForm(t.term);
     if (!needle) return false;
     if (t.kind === 'word')
