@@ -71,6 +71,15 @@
       ]
     },
     {
+      "source": "/on-this-day/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=31536000, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
       "source": "/talk.json",
       "headers": [
         {

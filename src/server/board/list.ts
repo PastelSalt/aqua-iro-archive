@@ -23,7 +23,7 @@ export async function listNotes(
   db: DB,
   q: { sort: 'new' | 'random'; cursor?: number | null; seed?: number; limit: number },
 ) {
-  const limit = Math.min(60, Math.max(1, q.limit));
+  const limit = Math.min(200, Math.max(1, q.limit));
   let list: Raw[];
   if (q.sort === 'random') {
     const page = Math.max(0, q.cursor ?? 0);

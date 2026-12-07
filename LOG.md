@@ -4,6 +4,19 @@ Chronological engineering log of audits, plans, changes, and verifications start
 
 ---
 
+## 2026-12-07
+
+### 1. Final Release & Maintenance-Mode Readiness (`v1.0.0` Prep)
+
+- **Admin Passphrase Recovery (`src/server/admin-reset.ts`, `scripts/reset-password.ts`, `tests/integration/admin-reset.test.ts`):** Added `npm run admin:reset-password -- <email>` (prompts without echoing, enforces `14–256` chars, hashes via `better-auth/crypto`, revokes active sessions, logs audit row, optional Discord alert) and documented backup restore drills in `docs/RUNBOOK.md`.
+- **Maintenance Dependabot Cadence (`.github/dependabot.yml`):** Switched npm and GitHub Actions checks from weekly to monthly, split `production`/`development` groups, ignored `semver-major` bumps, and capped open PRs at `3`.
+- **Invisible Frontend & CDN Wins (Phase 2):**
+  - Stopped Home's `2.5 s` hidden-outfit eager preloads (`src/pages/index.astro`).
+  - Split compact per-month `/on-this-day/[month].json` endpoints (`src/pages/on-this-day/[month].json.ts`, shared `src/lib/aquatime-index.ts`, immutable CDN cache rule in `vercel.json`) so passive visits avoid downloading the full `131 KB` `/aqua-time.json` archive index.
+  - Made `/talk.json` load lazily on pointer hover, focus, reopen, or click (`src/components/talk/DialogueBox.tsx`, updated `tests/e2e/features.spec.ts`).
+  - Raised `/api/messages` page cap to `200`, skipped `boardCounts()` on paginated cursor loads, narrowed random `seed` to `1..10`, and removed `BoardApp`'s redundant `/api/messages/count` call.
+- **Documentation Consolidation:** Archived `12` superseded historical plans to `docs/plans/archive/`, added `docs/MAINTENANCE.md`, and updated `README.md` (`Project status: Complete — maintenance mode (v1.0.0)`).
+
 ## 2026-12-03
 
 ### 1. Option 1 Yosegaki Wall Implementation on `/messages`

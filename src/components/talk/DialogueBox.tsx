@@ -53,15 +53,29 @@ export default function DialogueBox({ first }: Props) {
   const hovered = useRef(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const loadedAt = useRef(Date.now());
+  const scriptRef = useRef<CompiledScript | null>(null);
+  const scriptReq = useRef<Promise<CompiledScript | null> | null>(null);
   const L = useLang();
   const say = (ja: string, en: string) => (L === 'ja' ? ja : en);
 
   // ---------- load ----------
+  function ensureScript(): Promise<CompiledScript | null> {
+    if (scriptRef.current) return Promise.resolve(scriptRef.current);
+    scriptReq.current ??= loadScript()
+      .then((s) => {
+        scriptRef.current = s;
+        setScript(s);
+        return s;
+      })
+      .catch(() => {
+        scriptReq.current = null;
+        return null;
+      });
+    return scriptReq.current;
+  }
+
   useEffect(() => {
     setHidden(read<boolean>(KEYS.talkHidden, false));
-    loadScript()
-      .then(setScript)
-      .catch(() => undefined);
   }, []);
 
   // ---------- expression → hero pose / sticker ----------
@@ -123,11 +137,14 @@ export default function DialogueBox({ first }: Props) {
     setPhase('speaking');
     if (head) type(head);
   }
-  function open() {
-    if (!script) {
+  function open(loaded?: CompiledScript) {
+    const sc = loaded ?? scriptRef.current;
+    if (!sc) {
       setShown('…');
       setFull('…');
-      setTimeout(() => script && open(), 1000);
+      void ensureScript().then((s) => {
+        if (s) open(s);
+      });
       return;
     }
     if (phase === 'speaking' || phase === 'choosing') return;
@@ -136,7 +153,7 @@ export default function DialogueBox({ first }: Props) {
     const recent = read<string[]>(KEYS.talkRecent, [], 'session');
     const seen = read<{ d: string; ids: string[] }>(KEYS.talkSeenToday, { d: '', ids: [] });
     const c = pickConversation(
-      script.conversations,
+      sc.conversations,
       active,
       recent,
       read(KEYS.talkAlbum, {}),
@@ -216,6 +233,7 @@ export default function DialogueBox({ first }: Props) {
   function reopen() {
     setHidden(false);
     write(KEYS.talkHidden, false);
+    void ensureScript();
     requestAnimationFrame(() => boxRef.current?.querySelector<HTMLButtonElement>('[data-advance]')?.focus());
   }
   function takeMeThere() {
@@ -322,7 +340,11 @@ export default function DialogueBox({ first }: Props) {
     <div
       class="talk"
       ref={boxRef}
-      onMouseEnter={() => (hovered.current = true)}
+      onMouseEnter={() => {
+        hovered.current = true;
+        void ensureScript();
+      }}
+      onFocus={() => void ensureScript()}
       onMouseLeave={() => (hovered.current = false)}
     >
       {phase === 'choosing' && (

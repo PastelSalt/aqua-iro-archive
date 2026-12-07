@@ -1,12 +1,12 @@
 import { test, expect, hydrated } from './fixtures';
 
 test('Talk with Aqua: shows text without JS, then open → choose → reply', async ({ page, errors }) => {
-  const talk = page.waitForResponse((r) => r.url().endsWith('/talk.json'));
   await page.goto('/');
   await expect(page.locator('.dialog-box__text')).toContainText('こんあくあ');
-  await talk;
   await hydrated(page);
+  const talk = page.waitForResponse((r) => r.url().endsWith('/talk.json'));
   await page.locator('[data-advance]').click();
+  await talk;
   // advance through opening lines until choices appear
   for (let i = 0; i < 6 && !(await page.locator('.choice').first().isVisible()); i++)
     await page.locator('[data-advance]').click();

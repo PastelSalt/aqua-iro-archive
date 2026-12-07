@@ -43,10 +43,36 @@ Sign-in allows 5 tries and two-factor 10 tries per 10 minutes. Wait 10 minutes.
 
 ## Forgot the passphrase
 
-While signed in, change it on **My account**. If it's forgotten, there is no email reset (sign-up and email are
-off by design) and no reset script yet: `npm run admin:create` only creates a new admin and fails for an email
-that already exists. A `reset-password` script (typed passphrase, like `admin:create`) would be the fix; ask for
-it before you need it.
+While signed in, change it on **My account**. If it's forgotten (sign-up and email reset are off by design), reset it
+from your computer using `.env.production.local`:
+
+```bash
+npm run admin:reset-password -- you@example.com
+```
+
+It prompts twice for a new 14+ character passphrase (without echoing it), updates the credential hash via Better Auth's
+password hasher, clears active sessions, writes an audit row, and sends a Discord alert. Then sign in at `/keeper/login`.
+
+## Restoring from a weekly backup
+
+Weekly backups (`.github/workflows/backup.yml`) are encrypted with `age` and retained as `db-backup-*` workflow
+artifacts for 90 days. To test or perform a restore **without** overwriting production:
+
+1. Download the `db-backup-<run_id>` artifact from GitHub Actions (`aqua-YYYYMMDD.dump.age`).
+2. Decrypt it locally with your `age` private key matching `ops/backup-recipient.txt`:
+
+   ```bash
+   age -d -i path/to/backup-key.txt -o aqua.dump aqua-YYYYMMDD.dump.age
+   ```
+
+3. Create a temporary branch in Neon and restore into that branch's unpooled connection string:
+
+   ```bash
+   pg_restore --no-owner --clean --if-exists -d "$TEMP_NEON_UNPOOLED_URL" aqua.dump
+   ```
+
+4. Spot-check row counts (`messages`, `reports`, `blocked_terms`, `analytics_daily`, `user`), then delete the
+   temporary Neon branch and remove local `.dump` files (`rm aqua.dump aqua-YYYYMMDD.dump.age`).
 
 ## Visitor numbers look wrong or empty
 

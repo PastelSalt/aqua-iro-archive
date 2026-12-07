@@ -11,13 +11,13 @@ export const GET: APIRoute = async ({ url }) => {
   const sort = url.searchParams.get('sort') === 'random' ? 'random' : 'new';
   const cursorRaw = url.searchParams.get('cursor');
   const cursor = cursorRaw && /^\d{1,9}$/.test(cursorRaw) ? Number(cursorRaw) : null;
-  const seed = Math.min(50, Math.max(1, Number(url.searchParams.get('seed')) || 1));
-  const limit = Math.min(60, Math.max(1, Number(url.searchParams.get('limit')) || 30));
+  const seed = Math.min(10, Math.max(1, Number(url.searchParams.get('seed')) || 1));
+  const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 30));
   const database = db();
   try {
     const [page, counts, settings] = await Promise.all([
       listNotes(database, { sort, cursor, seed, limit }),
-      boardCounts(database),
+      cursor === null ? boardCounts(database) : Promise.resolve(null),
       getSettings(database),
     ]);
     const cacheS = settings.board_cache_s;
@@ -25,7 +25,7 @@ export const GET: APIRoute = async ({ url }) => {
       cacheS > 0
         ? `public, max-age=0, s-maxage=${cacheS}, stale-while-revalidate=${Math.max(60, cacheS * 5)}`
         : 'no-store';
-    return new Response(JSON.stringify({ ...page, ...counts, paused: settings.posting_paused }), {
+    return new Response(JSON.stringify({ ...page, ...(counts ?? {}), paused: settings.posting_paused }), {
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': cacheControl,

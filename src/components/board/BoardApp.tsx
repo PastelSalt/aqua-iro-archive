@@ -141,7 +141,7 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
   const [total, setTotal] = useState<number | null>(null);
   const [nextNo, setNextNo] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
-  const [seed] = useState(() => 1 + Math.floor(Math.random() * 50));
+  const [seed] = useState(() => 1 + Math.floor(Math.random() * 10));
   const [mine, setMine] = useState<Mine[]>([]);
   const [reported, setReported] = useState<string[]>([]);
   const [reporting, setReporting] = useState<Note | null>(null);
@@ -231,7 +231,7 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
   async function fetchPage(c: number | null) {
     const qs = new URLSearchParams({
       sort,
-      limit: '60',
+      limit: '200',
       ...(sort === 'random' ? { seed: String(seed) } : {}),
       ...(c != null ? { cursor: String(c) } : {}),
     });
@@ -240,8 +240,9 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
     return (await res.json()) as {
       items: Note[];
       nextCursor: number | null;
-      total: number;
-      nextCrewNo: number;
+      total?: number;
+      nextCrewNo?: number;
+      paused?: boolean;
     };
   }
 
@@ -260,8 +261,9 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
           const seen = new Set(prev.map((n) => n.id));
           return [...prev, ...data.items.filter((n) => !seen.has(n.id))];
         });
-        setTotal(data.total);
-        setNextNo(data.nextCrewNo);
+        if (data.total != null) setTotal(data.total);
+        if (data.nextCrewNo != null) setNextNo(data.nextCrewNo);
+        if (c === null && data.paused != null) setPaused(!!data.paused);
         if (data.nextCursor == null) break;
         c = data.nextCursor;
       }
@@ -274,10 +276,6 @@ export default function BoardApp({ siteKey }: { siteKey: string }) {
 
   useEffect(() => {
     void loadAllNotes();
-    fetch('/api/messages/count', { credentials: 'omit' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { paused?: boolean } | null) => d && setPaused(!!d.paused))
-      .catch(() => undefined);
   }, [sort]);
 
   function changeSort(s: Sort) {

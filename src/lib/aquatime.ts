@@ -13,6 +13,7 @@ export const DAYS = daysBetween(START, END); // 2,212
 
 export type Row = { d: string; t: string; e?: string; u?: string; s?: number; k?: string; c?: string };
 export type Index = { start: string; end: string; streams: Row[]; events: Row[]; songs: Row[]; arts: Row[] };
+export type OnThisDayItem = Row & { kind: 'event' | 'song' | 'art' | 'stream' };
 
 const isBrowser = typeof window !== 'undefined';
 const valid = (d: unknown): d is string =>
@@ -61,6 +62,20 @@ export function loadIndex(): Promise<Index> {
   });
   cache.catch(() => (cache = null));
   return cache;
+}
+
+const dayCache = new Map<string, Promise<Record<string, OnThisDayItem[]>>>();
+/** Fetch the compact monthly MM-DD map (~10 KB raw / ~3 KB gz) used by the passive "On this day" toast. */
+export function loadOnThisDay(month: string): Promise<Record<string, OnThisDayItem[]>> {
+  const existing = dayCache.get(month);
+  if (existing) return existing;
+  const req = fetch(`/on-this-day/${month}.json`).then((r) => {
+    if (!r.ok) throw new Error(`on-this-day/${month}.json ${r.status}`);
+    return r.json() as Promise<Record<string, OnThisDayItem[]>>;
+  });
+  req.catch(() => dayCache.delete(month));
+  dayCache.set(month, req);
+  return req;
 }
 
 /** rows on or before d (sorted ascending input) */

@@ -560,17 +560,6 @@ const ld = {
         if (i === cur && img?.loading === 'lazy') img.loading = 'eager';
       });
     };
-    // the other outfits load in the background once the page has settled, ready for the first change
-    const arm = () =>
-      poses.forEach((p) => {
-        const img = p.tagName === 'IMG' ? (p as HTMLImageElement) : p.querySelector('img');
-        if (img?.loading === 'lazy') img.loading = 'eager';
-      });
-    const armTimer = setTimeout(
-      () => ('requestIdleCallback' in window ? requestIdleCallback(arm) : arm()),
-      2500,
-    );
-    cleanups.push(() => clearTimeout(armTimer));
     // Aqua Time: with "Random" chosen, a travelled-to date shows the outfit she wore then
     // (dates from arts.yaml: original maid 2018.08.08 · casual sailor 2020.09.26 · black jacket 2022.11.26 · final 2024.06.16)
     const OUTFIT_SINCE: [string, number][] = [

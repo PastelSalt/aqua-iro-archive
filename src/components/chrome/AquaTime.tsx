@@ -20,12 +20,13 @@ import {
   greeting,
   dot,
   loadIndex,
-  onThisDay,
+  loadOnThisDay,
   season,
   setTime,
   timeDate,
   upTo,
   type Index,
+  type OnThisDayItem,
 } from '../../lib/aquatime';
 
 const TOAST_KEY = 'aia:onthisday';
@@ -48,7 +49,7 @@ export default function AquaTime() {
   const [failed, setFailed] = useState(false);
   const [draft, setDraft] = useState<string>(timeDate.value ?? END);
   const [rewinding, setRewinding] = useState(false);
-  const [toast, setToast] = useState<null | { md: string; items: ReturnType<typeof onThisDay> }>(null);
+  const [toast, setToast] = useState<null | { md: string; items: OnThisDayItem[] }>(null);
   const panel = useRef<HTMLDivElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
   const current = timeDate.value;
@@ -114,9 +115,9 @@ export default function AquaTime() {
     const t = setTimeout(() => {
       if (document.querySelector('.tour, [data-splash-root]')) return;
       const md = jstToday().slice(5);
-      loadIndex()
-        .then((data) => {
-          const items = onThisDay(data, md);
+      loadOnThisDay(md.slice(0, 2))
+        .then((map) => {
+          const items = map[md] ?? [];
           try {
             sessionStorage.setItem(TOAST_KEY, '1');
           } catch {

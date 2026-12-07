@@ -33,6 +33,14 @@
 
 ---
 
+<a id="project-status"></a>
+
+## Project status
+
+**Complete — maintenance mode (`v1.0.0`).** Active feature work is finished; updates are limited to security patches,
+monthly dependency maintenance, breakage fixes, and content corrections or removals. See
+[docs/MAINTENANCE.md](docs/MAINTENANCE.md) and [docs/RUNBOOK.md](docs/RUNBOOK.md).
+
 ## About
 
 Minato Aqua (湊あくあ) was a hololive VTuber from **8 August 2018 to 28 August 2024**. This archive keeps those six
@@ -163,6 +171,7 @@ For the real setup (Neon, secrets, the keeper account, Turnstile), see [docs/BOA
 | `npm run contrast`                               | WCAG AA check of the colour tokens                                                            |
 | `npm run db:generate` / `db:migrate` / `db:seed` | Drizzle migrations (`db/migrations`) and seeds (`db/seed`)                                    |
 | `npm run admin:create`                           | Create the keeper account (asks for the passphrase; sign-up is disabled in the app)           |
+| `npm run admin:reset-password -- <email>`        | Reset a forgotten keeper passphrase (clears active sessions; see the runbook)                 |
 | `npx tsx scripts/reset-2fa.ts <email>`           | Reset the keeper's two-factor (see the runbook)                                               |
 | `npx tsx scripts/make-og.ts`                     | Regenerate the 1200×630 share images in `public/og/`                                          |
 | `node scripts/dev/perf.mjs`                      | Per-page load and scroll rendering cost (serve the build on :4321 first)                      |
