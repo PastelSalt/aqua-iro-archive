@@ -1,5 +1,5 @@
 /**
- * "Don't count this browser" (Keeper → My account), shared by the tracker (src/lib/analytics.ts) and the Keeper
+ * "Don't count this browser" (Keeper → My account), shared by the page script (src/lib/analytics.ts) and the Keeper
  * without loading the tracker there. The flag lives in this site's localStorage, so it covers every page.
  */
 export const OPT_OUT_KEY = 'aia-no-count';

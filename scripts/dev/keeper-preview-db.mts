@@ -103,7 +103,7 @@ await pg.query(
   [JSON.stringify(ago(0, 5))],
 );
 
-// ---------------------------------------------------------------- sample visits (src/server/analytics.ts format)
+// ---------------------------------------------------------------- sample visits (TeleMoe's table)
 // Real IDs from the site's data, so the Keeper's labels resolve to titles.
 const streamIds = (JSON.parse(readFileSync('src/content/streams/streams.json', 'utf8')).streams as { id: string }[]).map((s) => s.id);
 const clipIds = [...readFileSync('src/content/clips/clips.yaml', 'utf8').matchAll(/^- id: (\S+)/gm)].map((m) => m[1]!);
@@ -122,47 +122,70 @@ const UAS: [string, string, string, string][] = [
 const COUNTRIES = ['JP', 'JP', 'JP', 'JP', 'US', 'PH', 'ID', 'TW', 'KR'];
 const REFS = ['x.com', 'youtube.com', 'google.com', null, null, null];
 const pick = <T,>(xs: T[]) => xs[rand(xs.length)]!;
+const COLUMNS = [
+  'app', 'environment', 'occurred_at', 'name', 'session', 'visitor', 'location', 'referrer', 'device', 'browser',
+  'os', 'language', 'country', 'duration_ms', 'props',
+];
 const vals: unknown[] = [];
 const tuples: string[] = [];
 const add = (at: Date, e: Record<string, unknown>) => {
-  const cols = [at.toISOString(), e.event, e.path, e.visit, e.vh, e.device, e.browser, e.os, e.lang, e.country, e.ref ?? null, e.ms ?? null, e.props ? JSON.stringify(e.props) : null, 'production'];
+  const row: Record<string, unknown> = {
+    app: 'aqua-iro-archive',
+    environment: 'production',
+    occurred_at: at.toISOString(),
+    ...e,
+    props: e.props ? JSON.stringify(e.props) : null,
+  };
   const start = vals.length;
-  vals.push(...cols);
-  tuples.push(`(${cols.map((_, i) => `$${start + i + 1}${i === 12 ? '::jsonb' : ''}`).join(', ')})`);
+  vals.push(...COLUMNS.map((c) => row[c] ?? null));
+  tuples.push(`(${COLUMNS.map((c, i) => `$${start + i + 1}${c === 'props' ? '::jsonb' : ''}`).join(', ')})`);
+};
+const save = async () => {
+  if (tuples.length)
+    await pg.query(`INSERT INTO telemoe_events (${COLUMNS.join(', ')}) VALUES ${tuples.join(', ')}`, vals);
+  vals.length = 0;
+  tuples.length = 0;
 };
 for (let d = 59; d >= 0; d--) {
   const perDay = 25 + rand(35) + (d < 7 ? 15 : 0);
   for (let v = 0; v < perDay; v++) {
     const [device, browser, os] = pick(UAS);
     const t0 = new Date(Date.now() - d * 86400_000 - rand(d === 0 ? 8 : 24) * 3600_000 - rand(3600_000));
-    const base = { visit: `pv-${d}-${v}-${rand(1e6)}`, vh: `h-${d}-${v % 40}`, device, browser, os, lang: rand(10) < 7 ? 'ja' : 'en', country: pick(COUNTRIES) };
+    const who = { session: `pv-${d}-${v}-${rand(1e6)}`, visitor: `h-${d}-${v % 40}` };
+    const facts = { device, browser, os, language: rand(10) < 7 ? 'ja' : 'en', country: pick(COUNTRIES) };
     const pages = 1 + rand(4);
     for (let i = 0; i < pages; i++) {
       const at = new Date(t0.getTime() + i * 60_000);
-      const path = i === 0 ? pick(PAGES) : pick(PAGES);
-      add(at, { ...base, event: 'page_view', path, ref: i === 0 ? pick(REFS) : null });
-      add(new Date(at.getTime() + 50_000), { ...base, event: 'page_dwell', path, ms: 15_000 + rand(120_000) });
-      if (path === '/streaming' && rand(2)) add(at, { ...base, event: 'stream_open', path, props: { id: pick(streamIds.slice(0, 80)) } });
-      if (path === '/streaming' && !rand(3)) add(at, { ...base, event: 'stream_search', path, props: { len: 2 + rand(8) } });
-      if (path === '/clips' && rand(2)) add(at, { ...base, event: 'clip_open', path, props: { id: pick(clipIds) } });
-      if (path === '/arts' && rand(2)) add(at, { ...base, event: 'art_open', path, props: { id: pick(artIds.slice(0, 40)) } });
+      const path = pick(PAGES);
+      const event = (name: string, props?: object) => add(at, { ...who, name, location: path, props });
+      add(at, { ...who, ...facts, name: 'view', location: path, referrer: i === 0 ? pick(REFS) : null });
+      add(new Date(at.getTime() + 50_000), {
+        ...who,
+        name: 'engagement',
+        location: path,
+        duration_ms: 15_000 + rand(120_000),
+      });
+      if (path === '/streaming' && rand(2)) event('stream_open', { id: pick(streamIds.slice(0, 80)) });
+      if (path === '/streaming' && !rand(3)) event('stream_search', { len: 2 + rand(8) });
+      if (path === '/clips' && rand(2)) event('clip_open', { id: pick(clipIds) });
+      if (path === '/arts' && rand(2)) event('art_open', { id: pick(artIds.slice(0, 40)) });
       if (path === '/' && !rand(3)) {
         const conv = pick(talkIds.slice(0, 12));
-        add(at, { ...base, event: 'talk_start', path, props: { conv } });
-        if (rand(3)) add(at, { ...base, event: 'talk_end', path, props: { conv } });
+        event('talk_start', { conv });
+        if (rand(3)) event('talk_end', { conv });
       }
-      if (rand(3)) add(at, { ...base, event: 'dock_nav', path, props: { to: pick(['streaming', 'discography', 'messages', 'clips', 'arts']), via: pick(['click', 'click', 'key']) } });
-      if (i === 0 && !rand(4)) add(at, { ...base, event: 'cwv', path, props: { name: pick(['LCP', 'INP', 'CLS']), rating: pick(['good', 'good', 'good', 'needs-improvement', 'poor']) } });
-      if (i === 0 && !rand(6)) add(at, { ...base, event: 'tour', path, props: { done: pick(['finish', 'finish', 'skip@dock']) } });
+      if (rand(3))
+        event('dock_nav', {
+          to: pick(['streaming', 'discography', 'messages', 'clips', 'arts']),
+          via: pick(['click', 'key']),
+        });
+      if (i === 0 && !rand(4))
+        event('cwv', { name: pick(['LCP', 'INP', 'CLS']), rating: pick(['good', 'good', 'good', 'needs-improvement']) });
+      if (i === 0 && !rand(6)) event('tour', { done: pick(['finish', 'finish', 'skip@dock']) });
     }
-    if (tuples.length > 400) {
-      await pg.query(`INSERT INTO analytics_events (occurred_at, event, path, visit_id, visitor_hash, device, browser, os, language, country, referrer_host, duration_ms, props, environment) VALUES ${tuples.join(', ')}`, vals);
-      vals.length = 0;
-      tuples.length = 0;
-    }
+    if (tuples.length > 400) await save();
   }
 }
-if (tuples.length)
-  await pg.query(`INSERT INTO analytics_events (occurred_at, event, path, visit_id, visitor_hash, device, browser, os, language, country, referrer_host, duration_ms, props, environment) VALUES ${tuples.join(', ')}`, vals);
+await save();
 await pg.close();
 console.log(`✓ Keeper preview database ready in ${DIR}/ (140 notes, reports, 60 audit rows, 9 errors, 60 days of sample visits)`);

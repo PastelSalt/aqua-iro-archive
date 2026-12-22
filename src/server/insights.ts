@@ -1,21 +1,10 @@
 /**
- * Archive insights (docs/plans/KEEPER-UPDATE-PLAN.md §6.3): the events the site already sends, grouped and labelled.
- * Each card is one (event, property) pair from the site's own analytics (src/server/analytics.ts), with IDs
- * turned into titles.
+ * Archive insights (docs/plans/KEEPER-UPDATE-PLAN.md §6.3): the events the site sends, grouped and labelled.
+ * Each card is one (event, property) pair from TeleMoe's totals (src/server/telemoe.ts), with IDs turned into
+ * titles.
  */
-import {
-  RANGE_DAYS,
-  addDays,
-  dailyRows,
-  eventCounts,
-  eventProps,
-  localDay,
-  valuesOf,
-  type DayRow,
-  type RangeId,
-} from './analytics';
-import { db } from './db/http';
 import { labels, removed } from './labels';
+import { RANGE_DAYS, summaryOf, type RangeId } from './telemoe';
 
 export type Row = { label: string; value: number; hint?: string };
 export type Card = {
@@ -34,24 +23,16 @@ const NOTE_POST: Record<string, string> = { visible: 'Published', held: 'Held fo
 export async function insights(
   rangeId: RangeId,
   limit = 10,
-  prefetched?: DayRow[],
 ): Promise<{ groups: Group[]; totals: Record<string, number> }> {
   const L = await labels();
-  const today = localDay();
-  const from = addDays(today, -(RANGE_DAYS[rangeId] - 1));
-  const sharedRows =
-    prefetched?.filter((r) => r.day >= from && r.day <= today) ??
-    (await dailyRows(db(), from, { today, metrics: ['event', 'prop'] }));
-  const [counts, props] = await Promise.all([
-    eventCounts(db(), rangeId, today, sharedRows),
-    eventProps(db(), rangeId, today, sharedRows),
-  ]);
-  const ev = Object.fromEntries(counts.map((r) => [r.x, r.y])) as Record<string, number>;
+  const { events: recorded } = await summaryOf(RANGE_DAYS[rangeId]);
+  const byName = new Map(recorded.map((e) => [e.name, e]));
+  const ev = Object.fromEntries(recorded.map((e) => [e.name, e.count]));
+  // TeleMoe lists each property's values most frequent first
   const rows = async (event: string, prop: string, label: (v: string) => { label: string; hint?: string }) =>
-    valuesOf(props, event, prop)
-      .map((r) => ({ ...label(String(r.value)), value: Number(r.total) || 0 }))
-      .sort((a, b) => b.value - a.value)
-      .slice(0, limit);
+    (byName.get(event)?.props[prop] ?? [])
+      .slice(0, limit)
+      .map((r) => ({ ...label(r.value), value: r.count }));
   const video = (v: string) => ({ label: L.video.get(v) ?? removed(v) });
   const chapter = (v: string) => ({ label: L.chapter.get(v) ?? pretty(v) });
   const raw = (v: string) => ({ label: v || '(none)' });

@@ -6,7 +6,7 @@ import { runCleanup, digestText } from '../../../server/board/cleanup';
 import { sendAlert } from '../../../server/alerts';
 import { isCronAuthorized } from '../../../server/cron-auth';
 import { logError } from '../../../server/log';
-import { addDays, dayTotals, localDay, rollup } from '../../../server/analytics';
+import { summaryOf, telemoe } from '../../../server/telemoe';
 
 export const prerender = false;
 
@@ -15,9 +15,15 @@ export const GET: APIRoute = async ({ request }) => {
     return new Response('Unauthorized', { status: 401 });
   try {
     const out = await runCleanup(db());
-    // finished days → daily totals; a failure is reported but never blocks the board clean-up
-    await rollup(db()).catch((e) => logError(db(), 'cron/analytics-rollup', e));
-    const yesterday = await dayTotals(db(), addDays(localDay(), -1)).catch(() => null);
+    // finished days → daily totals, even on a quiet day; a failure never blocks the board clean-up
+    await telemoe.maintain().catch((e) => logError(db(), 'cron/telemoe-maintain', e));
+    const yesterday = await summaryOf(1, 1)
+      .then(({ totals }) => ({
+        visitors: totals.visitors ?? 0,
+        visits: totals.visits,
+        pageviews: totals.views,
+      }))
+      .catch(() => null);
     await sendAlert(DISCORD_WEBHOOK_URL, digestText(out.counts, yesterday));
     if (out.resumed)
       await sendAlert(

@@ -60,23 +60,24 @@ which reaches back about 6 hours on the free plan.
 
 ## Visitor numbers look wrong or empty
 
-The site counts its own visits (`docs/plans/ANALYTICS-REBUILD-PLAN.md`): the browser sends events to `/api/hi`, which
-stores them in `analytics_events`. The Keeper reads the last 90 days straight from those raw events, so a visit
-shows up as soon as it's sent; the nightly clean-up rolls finished days into `analytics_daily` (used only for
-older days) and deletes raw rows after 90 days. Check, in order:
+The site counts its own visits with [TeleMoe](https://github.com/PastelSalt/telemoe): the browser sends events to
+`/api/t`, which stores them in `telemoe_events`. A visit shows up as soon as it's sent; finished days are added up
+into `telemoe_daily` (on traffic and by the nightly clean-up) and raw rows are deleted after 90 days. Check, in
+order:
 
 1. **Watch one visit.** In a private window (not signed in to the Keeper, no blocker extensions) open
-   `https://aqua-iro-archive.vercel.app/?debug-analytics`. The console logs every event and the server's
-   answer: `204 ok:1` means it was stored; `dropped:<reason>` says why not (`bot`, `keeper` = signed-in
-   browser, `optout` = "Don't count this browser" is on, `origin`, `body`, `empty`, `limit`, `error` = see the
-   Vercel logs for `[hi] error`). "Not sent" means an extension or the network blocked it. `?debug-analytics=off`
-   stops the logging.
-2. **Nothing in the Vercel logs for `/api/hi`?** The browser didn't send: an extension blocked it, or the visit
-   was on the Keeper (never counted).
-3. **The tables exist**: CI's `migrate` job (`.github/workflows/ci.yml`) applies `db/migrations/` to production
+   `https://aqua-iro-archive.vercel.app/?debug-analytics` with the Network tab open. The request to `/api/t` answers
+   `204` with an `x-telemoe` header: `ok:1` means it was stored; `dropped:<reason>` says why not (`bot`,
+   `excluded` = signed-in Keeper browser, `origin`, `body`, `empty`, `limit`, `error` = see the Vercel logs for
+   `TeleMoe`). No request at all means an extension blocked it or "Don't count this browser" is on.
+   `?debug-analytics=off` stops the logging.
+2. **The tables exist**: CI's `migrate` job (`.github/workflows/ci.yml`) applies `db/migrations/` to production
    on every push to main. If that job is red, its log says why.
-4. **Not counted, by design:** browsers signed in to the Keeper, browsers with "Don't count this browser" on
-   (My account), bots, and preview / local visits (the Visitors page has "Include preview & dev" to see those).
+3. **Not counted, by design:** browsers signed in to the Keeper, browsers with "Don't count this browser" on
+   (My account), bots, and preview / local visits (the dashboard shows production).
+
+The `analytics_*` tables are from the earlier tracker. Nothing reads or writes them any more; the nightly clean-up
+still deletes their raw rows after 90 days.
 
 ## Previewing the Keeper locally
 
@@ -85,5 +86,5 @@ npm run keeper:preview
 ```
 
 Starts `astro dev` on port 4322 with a local made-up database (`.keeper-preview/`, from
-`scripts/dev/keeper-preview-db.mts`), a stand-in admin and 60 days of sample visits. It never touches Neon, and
+`scripts/dev/keeper-preview-db.mts`), a stand-in admin and 60 days of made-up visits. It never touches Neon, and
 none of it exists in production builds. Delete `.keeper-preview/` to rebuild the sample data.

@@ -105,29 +105,28 @@ search).
 The site counts its own visits: no third-party analytics, no cookies for visitors, IP addresses never stored, and a
 visitor hash that changes every day. See the [privacy page](https://aqua-iro-archive.vercel.app/privacy).
 
-Statistics are moving to [TeleMoe](https://github.com/PastelSalt/telemoe) (`/api/t`), which runs inside the site and
-writes to its own `telemoe_*` tables. Both record while the numbers are compared; `npx telemoe import` copies the older
-history over without changing it.
+The counting is [TeleMoe](https://github.com/PastelSalt/telemoe) (`/api/t`), which runs inside the site and writes to
+its own `telemoe_*` tables. Events and their allowed values are listed in `telemoe.catalogue.json`.
 
 ## Tech stack
 
-| Layer      | Choice                                                                                                                   |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Framework  | [Astro 7](https://astro.build), static first, with [Preact](https://preactjs.com) islands and signals                    |
-| Styling    | Plain CSS with design tokens; GSAP ScrollTrigger for the Events timeline                                                 |
-| Content    | YAML and JSON content collections, validated at build time                                                               |
-| Database   | [Neon](https://neon.tech) Postgres with [Drizzle ORM](https://orm.drizzle.team)                                          |
-| Auth       | [Better Auth](https://www.better-auth.com) with TOTP two-factor (Keeper only)                                            |
-| Bot checks | [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/)                                                   |
-| Analytics  | First-party and cookieless (`/api/hi`), see [docs/plans/ANALYTICS-REBUILD-PLAN.md](docs/plans/ANALYTICS-REBUILD-PLAN.md) |
-| Hosting    | [Vercel](https://vercel.com) (region `sin1`), with a nightly clean-up cron                                               |
-| Quality    | Vitest (board and analytics on in-process PGlite), Playwright + axe, visual snapshots, ESLint, Prettier                  |
+| Layer      | Choice                                                                                                   |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| Framework  | [Astro 7](https://astro.build), static first, with [Preact](https://preactjs.com) islands and signals    |
+| Styling    | Plain CSS with design tokens; GSAP ScrollTrigger for the Events timeline                                 |
+| Content    | YAML and JSON content collections, validated at build time                                               |
+| Database   | [Neon](https://neon.tech) Postgres with [Drizzle ORM](https://orm.drizzle.team)                          |
+| Auth       | [Better Auth](https://www.better-auth.com) with TOTP two-factor (Keeper only)                            |
+| Bot checks | [Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/)                                   |
+| Analytics  | First-party and cookieless, [TeleMoe](https://github.com/PastelSalt/telemoe) at `/api/t`                 |
+| Hosting    | [Vercel](https://vercel.com) (region `sin1`), with a nightly clean-up cron                               |
+| Quality    | Vitest (board and statistics on in-process PGlite), Playwright + axe, visual snapshots, ESLint, Prettier |
 
 ```mermaid
 flowchart LR
   visitor([Visitor]) -->|static pages| cdn[Vercel CDN]
   visitor -->|notes, reports| actions[Astro Actions]
-  visitor -->|page views| hi["/api/hi"]
+  visitor -->|page views| hi["/api/t"]
   actions --> turnstile[Cloudflare Turnstile]
   actions --> db[(Neon Postgres)]
   hi --> db
@@ -161,25 +160,25 @@ For the real setup (Neon, secrets, the keeper account, Turnstile), see [docs/BOA
 <details>
 <summary><b>All commands</b></summary>
 
-| Command                                          | What it does                                                                                  |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `npm run dev`                                    | Dev server on :4321                                                                           |
-| `npm run keeper:preview`                         | Keeper preview on :4322 (local sample database, stand-in admin)                               |
-| `npm run build`                                  | `data` → `astro check` → `astro build` → prune unused images → CSP hashes into `vercel.json`  |
-| `npm run data`                                   | Rebuild `streams.json` from `data/raw/` (+ `data/overrides/`) and validate the Talk scripts   |
-| `npm test`                                       | Unit, data and integration tests (board and analytics run on PGlite with the real migrations) |
-| `npm run test:e2e`                               | Playwright + axe against the built site, served with the `vercel.json` headers (CSP included) |
-| `npm run test:visual`                            | Visual snapshots at laptop and phone sizes                                                    |
-| `npm run lint` / `npm run format`                | ESLint + Prettier                                                                             |
-| `npm run budget`                                 | Per-page JavaScript budget check                                                              |
-| `npm run contrast`                               | WCAG AA check of the colour tokens                                                            |
-| `npm run db:generate` / `db:migrate` / `db:seed` | Drizzle migrations (`db/migrations`) and seeds (`db/seed`)                                    |
-| `npm run admin:create`                           | Create the keeper account (asks for the passphrase; sign-up is disabled in the app)           |
-| `npm run admin:reset-password -- <email>`        | Reset a forgotten keeper passphrase (clears active sessions; see the runbook)                 |
-| `npx tsx scripts/reset-2fa.ts <email>`           | Reset the keeper's two-factor (see the runbook)                                               |
-| `npx tsx scripts/make-og.ts`                     | Regenerate the 1200×630 share images in `public/og/`                                          |
-| `node scripts/dev/perf.mjs`                      | Per-page load and scroll rendering cost (serve the build on :4321 first)                      |
-| `node scripts/dev/visual-diff.mjs`               | Pixel-diff every page against the live site, to prove a change is invisible                   |
+| Command                                          | What it does                                                                                   |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `npm run dev`                                    | Dev server on :4321                                                                            |
+| `npm run keeper:preview`                         | Keeper preview on :4322 (local sample database, stand-in admin)                                |
+| `npm run build`                                  | `data` → `astro check` → `astro build` → prune unused images → CSP hashes into `vercel.json`   |
+| `npm run data`                                   | Rebuild `streams.json` from `data/raw/` (+ `data/overrides/`) and validate the Talk scripts    |
+| `npm test`                                       | Unit, data and integration tests (board and statistics run on PGlite with the real migrations) |
+| `npm run test:e2e`                               | Playwright + axe against the built site, served with the `vercel.json` headers (CSP included)  |
+| `npm run test:visual`                            | Visual snapshots at laptop and phone sizes                                                     |
+| `npm run lint` / `npm run format`                | ESLint + Prettier                                                                              |
+| `npm run budget`                                 | Per-page JavaScript budget check                                                               |
+| `npm run contrast`                               | WCAG AA check of the colour tokens                                                             |
+| `npm run db:generate` / `db:migrate` / `db:seed` | Drizzle migrations (`db/migrations`) and seeds (`db/seed`)                                     |
+| `npm run admin:create`                           | Create the keeper account (asks for the passphrase; sign-up is disabled in the app)            |
+| `npm run admin:reset-password -- <email>`        | Reset a forgotten keeper passphrase (clears active sessions; see the runbook)                  |
+| `npx tsx scripts/reset-2fa.ts <email>`           | Reset the keeper's two-factor (see the runbook)                                                |
+| `npx tsx scripts/make-og.ts`                     | Regenerate the 1200×630 share images in `public/og/`                                           |
+| `node scripts/dev/perf.mjs`                      | Per-page load and scroll rendering cost (serve the build on :4321 first)                       |
+| `node scripts/dev/visual-diff.mjs`               | Pixel-diff every page against the live site, to prove a change is invisible                    |
 
 </details>
 

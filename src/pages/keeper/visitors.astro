@@ -1,10 +1,8 @@
 ---
-/** Visitors (docs/plans/KEEPER-UPDATE-PLAN.md §6.2): the dashboard's visitor blocks in full, plus the 7 × 24 grid. */
+/** Visitors: TeleMoe's own statistics screen (src/server/telemoe.ts). */
 import Keeper from '../../layouts/Keeper.astro';
 import PageHead from '../../components/keeper/PageHead.astro';
-import { CHAPTERS } from '../../lib/chapters';
 export const prerender = false;
-const pageTitles = Object.fromEntries(CHAPTERS.map((c) => [c.href.replace(/\/$/, '') || '/', c.title.en]));
 ---
 
 <Keeper title="Visitors" active="/keeper/visitors">
@@ -12,19 +10,16 @@ const pageTitles = Object.fromEntries(CHAPTERS.map((c) => [c.href.replace(/\/$/,
     code="KPR.04 — VISITORS"
     title="Visitors"
     icon="chart-bar"
-    hint="Fixed daily, weekly, and monthly snapshot at top, followed by the period report, trend chart, audience, and busiest hours."
+    hint="Page views, visits and visitors over time, where they came from, what they used, and busiest hours."
   />
-  <section style="display:grid;gap:14px" data-visitors data-titles={JSON.stringify(pageTitles)}></section>
-  <section style="margin-top:28px" aria-label="TeleMoe statistics">
-    <telemoe-dashboard endpoint="/api/t" lang="en"></telemoe-dashboard>
-  </section>
+  <p class="k-note">
+    <a href="/keeper/insights">Archive insights →</a> names the videos, streams and art.
+  </p>
+  <telemoe-dashboard endpoint="/api/t" lang="en"></telemoe-dashboard>
 </Keeper>
 
 <script>
-  import { renderVisitors } from '../../scripts/keeper/visitors';
-  const host = document.querySelector<HTMLElement>('[data-visitors]')!;
-  renderVisitors(host, { full: true, pageTitles: JSON.parse(host.dataset.titles ?? '{}') });
-  // TeleMoe's own screen, served by the site itself
+  // served by the site itself
   const dashboard = '/api/t?dashboard';
   void import(/* @vite-ignore */ dashboard);
 </script>

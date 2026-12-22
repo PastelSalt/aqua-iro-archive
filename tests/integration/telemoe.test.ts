@@ -1,9 +1,10 @@
-/** TeleMoe records beside the site's own analytics: same events, same exclusions, its own tables only. */
+/** TeleMoe as this site sets it up: every event the pages send, who is not counted, who may read the numbers. */
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { freshDb } from './helpers';
-import { EVENT_NAMES, EVENT_PROPS, cleanProps, type EventName } from '../../src/lib/analytics-events';
+import catalogue from '../../telemoe.catalogue.json';
+import { EVENT_NAMES, type EventName } from '../../src/lib/analytics-events';
 import { forTeleMoe } from '../../src/lib/analytics';
 import { CHAPTER_IDS } from '../../src/lib/chapters';
 import { rows, type DB } from '../../src/server/db/types';
@@ -48,10 +49,10 @@ const send = async (events: object[], headers: Record<string, string> = {}) => {
 };
 const stats = async (cookie = '') =>
   (await call(new Request(`https://${HOST}/api/t?stats&days=7`, { headers: { host: HOST, cookie } }))).status;
-const stored = async (table: 'telemoe_events' | 'analytics_events') =>
-  rows<Record<string, unknown>>(await db.execute(sql.raw(`select * from ${table} order by id`)));
+const stored = async () =>
+  rows<Record<string, unknown>>(await db.execute(sql`select * from telemoe_events order by id`));
 
-/** One value for every property the old tracker allowlists. */
+/** One value for every property in the catalogue. */
 const SAMPLES: Record<EventName, Record<string, string | number | boolean>> = {
   dock_nav: { to: CHAPTER_IDS[1]!, via: 'talk' },
   sys_toggle: { what: 'motion', value: true },
@@ -81,7 +82,7 @@ const SAMPLES: Record<EventName, Record<string, string | number | boolean>> = {
   note_undo: {},
   note_report: { reason: 'personal_info' },
   board_sort: { mode: 'random' },
-  board_more: {},
+  board_more: { page: 2 },
   outbound: { host: 'www.youtube.com' },
   help_open: {},
   tour: { done: 'skip@board-intro' },
@@ -97,11 +98,13 @@ beforeEach(async () => {
   ({ db } = await freshDb());
 });
 
-describe('TeleMoe beside the old tracker', () => {
-  it('accepts every event and property the old tracker records', async () => {
+describe('TeleMoe on this site', () => {
+  it('keeps every event and property the pages send', async () => {
+    const events = catalogue.events as Record<string, { props?: object }>;
     expect(Object.keys(SAMPLES).sort()).toEqual([...EVENT_NAMES].sort());
+    expect(Object.keys(events).sort()).toEqual([...EVENT_NAMES].sort());
     for (const name of EVENT_NAMES)
-      expect(Object.keys(SAMPLES[name]).sort()).toEqual(Object.keys(EVENT_PROPS[name]).sort());
+      expect(Object.keys(SAMPLES[name]).sort()).toEqual(Object.keys(events[name]!.props ?? {}).sort());
     for (let i = 0; i < EVENT_NAMES.length; i += 20)
       await send(
         EVENT_NAMES.slice(i, i + 20).map((name) => ({
@@ -110,35 +113,38 @@ describe('TeleMoe beside the old tracker', () => {
           props: forTeleMoe(SAMPLES[name]),
         })),
       );
-    const list = await stored('telemoe_events');
+    const list = await stored();
     expect(list.map((r) => r.name)).toEqual([...EVENT_NAMES]);
     for (const row of list) {
-      const old = cleanProps(row.name as string, SAMPLES[row.name as EventName]);
-      expect([row.name, row.props]).toEqual([row.name, old && forTeleMoe(old)]);
+      const sent = forTeleMoe(SAMPLES[row.name as EventName]);
+      expect([row.name, row.props]).toEqual([row.name, Object.keys(sent).length ? sent : null]);
     }
   });
 
-  it('drops what the old tracker would not keep', async () => {
-    await send([{ name: 'outbound', location: '/', props: { host: 'not a host', extra: 'x' } }]);
-    expect((await stored('telemoe_events'))[0]?.props).toBeNull();
+  it('drops free text and properties the event does not list', async () => {
+    await send([
+      { name: 'outbound', location: '/', props: { host: 'not a host', extra: 'x' } },
+      { name: 'stream_search', location: '/streaming', props: { q: 'my secret words', len: 15 } },
+    ]);
+    expect((await stored()).map((r) => r.props)).toEqual([null, { len: 15 }]);
   });
 
-  it('does not keep a long number typed into an address, as the old tracker does not', async () => {
+  it('does not keep a long number typed into an address', async () => {
     await send([
       { name: 'not_found', location: '/', props: { path: '/call/0917-123-4567' } },
       { name: 'cwv', location: '/', props: { name: 'LCP', rating: 'good', page: '/order/1234567890' } },
       { name: 'not_found', location: '/', props: { path: '/events/2021' } },
     ]);
-    expect((await stored('telemoe_events')).map((r) => r.props)).toEqual([
+    expect((await stored()).map((r) => r.props)).toEqual([
       null,
       { name: 'LCP', rating: 'good' },
       { path: '/events/2021' },
     ]);
   });
 
-  it('records a visit with a daily visitor code, in its own tables only', async () => {
+  it('records a visit with a daily visitor code', async () => {
     await send([{ name: 'view', location: '/streaming/' }]);
-    const [row] = await stored('telemoe_events');
+    const [row] = await stored();
     expect(row).toMatchObject({
       app: 'aqua-iro-archive',
       location: '/streaming',
@@ -146,7 +152,6 @@ describe('TeleMoe beside the old tracker', () => {
       browser: 'Safari',
     });
     expect(row!.visitor).toMatch(/^[0-9a-f]{32}$/);
-    expect(await stored('analytics_events')).toEqual([]);
   });
 
   it('does not count the keeper', async () => {
@@ -154,7 +159,7 @@ describe('TeleMoe beside the old tracker', () => {
       cookie: '__Secure-aia-keeper.session_token=ok',
     });
     expect(answer).toBe('dropped:excluded');
-    expect(await stored('telemoe_events')).toEqual([]);
+    expect(await stored()).toEqual([]);
   });
 
   it('shows the numbers only to a keeper who passed two-factor', async () => {

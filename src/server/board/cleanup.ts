@@ -25,6 +25,11 @@ export async function runCleanup(
   await n('errorsPruned', sql`DELETE FROM app_errors WHERE at < now() - interval '14 days' RETURNING 1`);
   await n('sessionsPruned', sql`DELETE FROM session WHERE expires_at < now() RETURNING 1`);
   await n('verificationsPruned', sql`DELETE FROM verification WHERE expires_at < now() RETURNING 1`);
+  // the earlier tracker's raw visits, no longer written: they keep the 90-day limit on the privacy page
+  await n(
+    'oldVisitsPruned',
+    sql`DELETE FROM analytics_events WHERE occurred_at < now() - interval '90 days' RETURNING 1`,
+  );
 
   // raid hold switched on automatically > 24 h ago and nothing is waiting → switch it off
   let resumed = false;
@@ -58,7 +63,7 @@ export async function runCleanup(
   return { ok: true, counts, resumed };
 }
 
-/** `site`: yesterday's visit totals (src/server/analytics.ts dayTotals), the same numbers the Keeper shows. */
+/** `site`: yesterday's visit totals from TeleMoe (src/server/telemoe.ts), the same numbers the Keeper shows. */
 export function digestText(
   c: Record<string, number>,
   site: { visitors: number; visits: number; pageviews: number } | null,

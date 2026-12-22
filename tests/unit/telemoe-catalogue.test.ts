@@ -1,84 +1,26 @@
-/** Event properties are allowlisted per event: what parseBeacon keeps is what the roll-up stores for good. */
+/** TeleMoe stores only what telemoe.catalogue.json allows: everything the pages can send has to be listed there. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+// TeleMoe's own rule for what is kept; the package does not export it, so it is read from the installed files
+import { checkProps, parseCatalogue } from '../../node_modules/telemoe/dist/protocol/catalogue.js';
 import { REPORT_REASONS } from '../../src/server/board/report';
 import { ERRORS } from '../../src/components/board/shared';
 import { BGM_TRACKS } from '../../src/components/chrome/BgmCapsule';
 import { ART_SECTIONS, CLIP_TAGS } from '../../src/content.config';
+import { forTeleMoe } from '../../src/lib/analytics';
 import { CHAPTER_IDS } from '../../src/lib/chapters';
-import { STREAM_TAGS } from '../../src/lib/streams/tags';
-import { parseBeacon } from '../../src/server/analytics';
+import catalogue from '../../telemoe.catalogue.json';
 import streams from '../../src/content/streams/streams.json';
 
-const ctx = { ua: 'UA', visitorHash: 'h', environment: 'production', ownHost: 'example.test' };
-/** The properties the server keeps for one event. */
-const kept = (t: string, x: Record<string, unknown>) =>
-  parseBeacon({ v: 'visit-abcdef12', e: [{ t, p: '/', x }] }, ctx)[0]!.props;
-/** Each `[event, props]` must come through exactly as sent. */
+const { events } = parseCatalogue(catalogue);
+/** Each `[event, props]` must come through exactly as the page sends it. */
 const allKept = (cases: [string, Record<string, unknown>][]) => {
-  for (const [t, x] of cases) expect.soft(kept(t, x), `${t} ${JSON.stringify(x)}`).toEqual(x);
+  for (const [t, x] of cases) {
+    const sent = forTeleMoe(x as Record<string, string | number | boolean>);
+    expect.soft(checkProps(events[t]!, sent), `${t} ${JSON.stringify(x)}`).toEqual(sent);
+  }
 };
-
-describe('properties are allowlisted per event', () => {
-  it('never keeps what was typed into the stream search', () => {
-    expect(kept('stream_search', { q: 'my secret words', len: 15 })).toEqual({ len: 15 });
-  });
-
-  it('drops properties the event does not declare', () => {
-    expect(kept('talk_start', { conv: 'fav', name: 'someone', email: 'a@b.co' })).toEqual({ conv: 'fav' });
-    expect(kept('note_undo', { note: 'text' })).toBeNull();
-    expect(kept('page_view', { id: 'abc' })).toBeNull();
-  });
-
-  it.each([
-    ['note_post', { status: 'error:the note said this' }],
-    ['note_post', { status: 'error:BOTCHECK:call me on 0917 123 4567' }],
-    ['note_post', { status: 'hello' }],
-    ['note_report', { reason: 'because of @someone' }],
-    ['stream_open', { id: 'a sentence, not an id', year: 'last year' }],
-    ['art_open', { id: 'name@example.com' }],
-    ['outbound', { host: 'not a host name' }],
-    ['time_travel', { to: 'my birthday', how: 'typed' }],
-    ['tour', { done: 'skip@ somewhere else' }],
-    ['dock_nav', { to: 'elsewhere', via: 'magic' }],
-    ['sys_toggle', { what: 'other', value: 'free text' }],
-    ['album_open', { found: -1, total: 'many' }],
-    ['stream_search', { len: 1.5 }],
-  ] as [string, Record<string, unknown>][])('rejects free-form values on %s %o', (t, x) => {
-    expect(kept(t, x)).toBeNull();
-  });
-
-  it('keeps only known stream tags, also when the list was cut at 60 characters', () => {
-    expect(kept('stream_filter', { tag: 'apex,my-own-words,chat' })).toEqual({ tag: 'apex,chat' });
-    expect(kept('stream_filter', { tag: 'apex,gradua' })).toEqual({ tag: 'apex' });
-    const all = STREAM_TAGS.join(',');
-    expect(kept('stream_filter', { tag: all })).toEqual({ tag: all });
-  });
-
-  it('keeps a 404 path only when it looks like a page address', () => {
-    for (const path of ['/old-page', '/arts/outfit_maid.webp', '/clips/'])
-      expect.soft(kept('not_found', { path })).toEqual({ path });
-    for (const path of [
-      '/someone@example.com',
-      '/%E5%90%8D%E5%89%8D',
-      '/call/09171234567',
-      '/0917-123-4567',
-      '/two words',
-      'no-slash',
-    ])
-      expect.soft(kept('not_found', { path }), path).toEqual({ path: '(other)' });
-  });
-
-  it('treats the page sent with a measurement or a video the same way', () => {
-    expect(kept('cwv', { name: 'LCP', rating: 'good', page: '/a@b.co' })).toEqual({
-      name: 'LCP',
-      rating: 'good',
-      page: '(other)',
-    });
-    expect(kept('embed_play', { id: 'fDtUy1PTor0', page: '/a@b.co' })!.page).toBe('(other)');
-  });
-});
 
 describe('everything the site sends still comes through', () => {
   it('note outcomes and report reasons', () => {

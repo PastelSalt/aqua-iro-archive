@@ -106,8 +106,8 @@ import { CONTACT_URL } from '../lib/site';
     <h2 id="p-analytics">Analytics · アクセス解析</h2>
     <p>
       <span data-l="ja" lang="ja">
-        アクセス数はこのサイト自身が数えています（外部の解析サービスは使いません）。Cookieは使わず、ブラウザにも何も保存しません。IPアドレスは保存せず、1日ごとに変わる匿名の識別子に変換してその日の訪問者数を数えるだけです。記録するのは、見たページと滞在時間・端末の種類・ブラウザ・OS・言語・国・どこから来たか（リンクのキャンペーンタグを含む）・訪問ごとのランダムな番号・このサイトの機能が使われた回数（例：動画の再生）です。生の記録は90日で削除し、日ごとの合計だけを残します。あなたを特定できる情報は記録しないため、「Do
-        Not Track」やGlobal Privacy Controlの設定に関わらず、同じ方法で数えています。
+        アクセス数はこのサイト自身が数えています（外部の解析サービスは使いません）。Cookieは使わず、ブラウザにも何も保存しません。IPアドレスは保存せず、1日ごとに変わる匿名の識別子に変換してその日の訪問者数を数えるだけです。記録するのは、見たページと滞在時間・端末の種類・ブラウザ・OS・言語・国・どこから来たか（リンクのキャンペーンタグを含む）・訪問ごとのランダムな番号・このサイトの機能が使われた回数（例：動画の再生）です。生の記録は90日で削除し、日ごとの合計だけを残します。「Do
+        Not Track」やGlobal Privacy Controlを有効にしている場合は、1日ごとの識別子を作らずに訪問を数えます。
       </span>
       <span data-l="en" lang="en">
         The site counts its own visits (no outside analytics service). No cookies, and nothing is stored in
@@ -115,8 +115,8 @@ import { CONTACT_URL } from '../lib/site';
         day, used to count that day's visitors. What's recorded: pages viewed and time on them, device type,
         browser, system, language, country, where you came from (including campaign tags in the link), a
         random code for the visit, and how often the site's features are used (for example, video plays). Raw
-        records are deleted after 90 days; only daily totals are kept. Because nothing recorded can identify
-        you, visits are counted the same way whether or not Do Not Track or Global Privacy Control is on.
+        records are deleted after 90 days; daily totals are kept for up to 5 years. If Do Not Track or Global
+        Privacy Control is on, your visit is still counted, but without the daily code.
       </span>
     </p>
   </section>

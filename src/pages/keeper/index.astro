@@ -1,8 +1,8 @@
 ---
 /**
  * Keeper dashboard (docs/plans/KEEPER-UPDATE-PLAN.md §6.1), after the Kotoha admin's: welcome card, what needs you,
- * the board, the archive, then visitors (fixed periods, chart, range details, grouped breakdowns) and a privacy
- * note. Board and archive render on the server; visitors load in the browser from /api/admin/stats.
+ * the board, the archive and a privacy note. Board and archive render on the server; the board's chart loads in
+ * the browser from /api/admin/stats. Visitor numbers are on the Visitors page.
  */
 import { sql } from 'drizzle-orm';
 import Keeper from '../../layouts/Keeper.astro';
@@ -13,7 +13,6 @@ import { attention } from '../../server/board/moderation';
 import { getSettings } from '../../server/settings';
 import { labels } from '../../server/labels';
 import { rows } from '../../server/db/types';
-import { CHAPTERS } from '../../lib/chapters';
 import { num, ago, dateTime, date, today } from '../../lib/keeper-format';
 export const prerender = false;
 
@@ -60,7 +59,6 @@ const ARCHIVE = [
   },
   { key: 'talk', tint: 'home', label: 'Talk scenes', icon: 'chats-circle', href: '/' },
 ] as const;
-const pageTitles = Object.fromEntries(CHAPTERS.map((c) => [c.href.replace(/\/$/, '') || '/', c.title.en]));
 const calm = need.reported + need.held + need.errors24 === 0;
 ---
 
@@ -68,7 +66,7 @@ const calm = need.reported + need.held + need.errors24 === 0;
   <PageHead
     code="KPR.00 — DASHBOARD"
     title="Dashboard"
-    hint="Today’s operational pulse: urgent items, traffic snapshot, then board and archive."
+    hint="Today’s operational pulse: urgent items, then board and archive."
   >
     {calm && (
       <span class="k-pill k-pill--ok">
@@ -115,8 +113,6 @@ const calm = need.reported + need.held + need.errors24 === 0;
       </div>
     </section>
   )}
-
-  <section style="display:grid;gap:12px" data-visitors data-titles={JSON.stringify(pageTitles)}></section>
 
   <div class="k-dash-grid">
     <section aria-labelledby="h-board" class="k-dash-main">
@@ -237,21 +233,31 @@ const calm = need.reported + need.held + need.errors24 === 0;
 </Keeper>
 
 <script>
-  import { renderVisitors, boardChart } from '../../scripts/keeper/visitors';
+  import { barChart, getJSON, stateBox, type Point } from '../../scripts/keeper/ui';
   import { num } from '../../lib/keeper-format';
-  const host = document.querySelector<HTMLElement>('[data-visitors]')!;
   const box = document.querySelector<HTMLElement>('[data-board-chart]')!;
-  let drawn = false;
-  renderVisitors(host, {
-    full: false,
-    pageTitles: JSON.parse(host.dataset.titles ?? '{}'),
-    onBoard: (r) => {
-      if (drawn) return;
-      drawn = true;
-      boardChart(box, r.board.series);
-      const t = r.board.series.reduce((a, d) => ({ n: a.n + d.notes, r: a.r + d.reports }), { n: 0, r: 0 });
+  type Series = { board: { series: { day: string; notes: number; reports: number }[] } };
+
+  async function load() {
+    try {
+      const { series } = (await getJSON<Series>('/api/admin/stats')).board;
+      const points: Point[] = series.map((s) => {
+        const d = new Date(`${s.day}T00:00:00`);
+        return {
+          key: s.day,
+          label: d.toLocaleString('en-US', { month: 'numeric', day: 'numeric' }),
+          long: d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+          a: s.notes,
+          b: s.reports,
+        };
+      });
+      barChart(box, points, { aLabel: 'Notes', bLabel: 'Reports', navy: true });
+      const t = series.reduce((a, d) => ({ n: a.n + d.notes, r: a.r + d.reports }), { n: 0, r: 0 });
       document.querySelector('[data-board-total]')!.textContent =
         `Last 30 days · ${num(t.n)} notes · ${num(t.r)} reports`;
-    },
-  });
+    } catch (e) {
+      box.replaceChildren(stateBox((e as Error).message, { kind: 'error', retry: load }));
+    }
+  }
+  void load();
 </script>
