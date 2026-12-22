@@ -1,0 +1,357 @@
+{
+  "app": "aqua-iro-archive",
+  "events": {
+    "dock_nav": {
+      "props": {
+        "to": {
+          "type": "enum",
+          "values": ["home", "about", "clips", "discography", "streaming", "events", "arts", "messages"]
+        },
+        "via": {
+          "type": "enum",
+          "values": ["click", "key", "talk"]
+        }
+      }
+    },
+    "sys_toggle": {
+      "props": {
+        "what": {
+          "type": "enum",
+          "values": ["motion", "lang", "bgm"]
+        },
+        "value": {
+          "type": "id",
+          "pattern": "^(on|off|ja|en|true|false)$",
+          "keep": true
+        }
+      }
+    },
+    "log_open": {
+      "props": {
+        "tab": {
+          "type": "enum",
+          "values": ["backlog", "album", "credits", "shortcuts"]
+        }
+      }
+    },
+    "moment_open": {
+      "props": {
+        "id": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        }
+      }
+    },
+    "chapter_card": {
+      "props": {
+        "to": {
+          "type": "enum",
+          "values": ["home", "about", "clips", "discography", "streaming", "events", "arts", "messages"]
+        }
+      }
+    },
+    "embed_play": {
+      "props": {
+        "id": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        },
+        "page": {
+          "type": "id",
+          "pattern": "^(\\(other\\)|/(?!.*(\\d[-._/]?){7})[\\w\\-./]{0,59})$",
+          "keep": true
+        }
+      }
+    },
+    "bgm_play": {
+      "props": {
+        "id": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        }
+      }
+    },
+    "clip_open": {
+      "props": {
+        "id": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        },
+        "rank": {
+          "type": "id",
+          "pattern": "^\\d{1,3}$",
+          "keep": true
+        }
+      }
+    },
+    "clip_filter": {
+      "props": {
+        "tag": {
+          "type": "enum",
+          "values": ["all", "animated", "gaming", "collab", "funny", "emotional", "music"]
+        }
+      }
+    },
+    "song_play": {
+      "props": {
+        "id": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        }
+      }
+    },
+    "disco_tab": {
+      "props": {
+        "tab": {
+          "type": "enum",
+          "values": ["originals", "units", "covers-solo", "covers-collab", "releases"]
+        }
+      }
+    },
+    "disco_view": {
+      "props": {
+        "mode": {
+          "type": "enum",
+          "values": ["grid", "timeline"]
+        }
+      }
+    },
+    "stream_open": {
+      "props": {
+        "id": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        },
+        "year": {
+          "type": "id",
+          "pattern": "^20\\d\\d$",
+          "keep": true
+        }
+      }
+    },
+    "stream_filter": {
+      "props": {
+        "year": {
+          "type": "id",
+          "pattern": "^(all|20\\d\\d)$",
+          "keep": true
+        },
+        "tag": {
+          "type": "id",
+          "pattern": "^[a-z0-9,]{0,60}$",
+          "keep": true
+        },
+        "sort": {
+          "type": "enum",
+          "values": ["date-desc", "date-asc", "views", "length"]
+        }
+      }
+    },
+    "stream_search": {
+      "props": {
+        "len": {
+          "type": "int",
+          "keep": true
+        }
+      }
+    },
+    "event_open": {
+      "props": {
+        "id": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        }
+      }
+    },
+    "art_open": {
+      "props": {
+        "id": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        }
+      }
+    },
+    "art_section": {
+      "props": {
+        "section": {
+          "type": "enum",
+          "values": [
+            "outfits",
+            "key-visuals",
+            "anniversary",
+            "music",
+            "collabs",
+            "designer",
+            "concept",
+            "3d",
+            "aquarium"
+          ]
+        }
+      }
+    },
+    "talk_start": {
+      "props": {
+        "conv": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        }
+      }
+    },
+    "talk_choice": {
+      "props": {
+        "conv": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        },
+        "choice": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        }
+      }
+    },
+    "talk_end": {
+      "props": {
+        "conv": {
+          "type": "id",
+          "pattern": "^[\\w-]{1,40}$",
+          "keep": true
+        }
+      }
+    },
+    "talk_goto": {
+      "props": {
+        "to": {
+          "type": "enum",
+          "values": ["home", "about", "clips", "discography", "streaming", "events", "arts", "messages"]
+        }
+      }
+    },
+    "talk_hide": {},
+    "album_open": {
+      "props": {
+        "found": {
+          "type": "int",
+          "keep": true
+        },
+        "total": {
+          "type": "int",
+          "keep": true
+        }
+      }
+    },
+    "note_post": {
+      "props": {
+        "status": {
+          "type": "id",
+          "pattern": "^(visible|held|error:(RATE|BOT|BOTCHECK|FILTER|LINK|PERSONAL|LENGTH|EMPTY|EMOJI|DUPLICATE|PAUSED|NETWORK|INTERNAL)|error:BOTCHECK:(blocked|timeout|expired|error|\\d{3,7}))$",
+          "keep": true
+        }
+      }
+    },
+    "note_undo": {},
+    "note_report": {
+      "props": {
+        "reason": {
+          "type": "enum",
+          "values": ["spam", "hate", "sexual", "personal_info", "impersonation", "other"]
+        }
+      }
+    },
+    "board_sort": {
+      "props": {
+        "mode": {
+          "type": "enum",
+          "values": ["new", "random"]
+        }
+      }
+    },
+    "board_more": {
+      "props": {
+        "page": {
+          "type": "int",
+          "keep": true
+        }
+      }
+    },
+    "outbound": {
+      "props": {
+        "host": {
+          "type": "id",
+          "pattern": "^(?=.{1,60}$)[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+          "keep": true
+        }
+      }
+    },
+    "help_open": {},
+    "tour": {
+      "props": {
+        "done": {
+          "type": "id",
+          "pattern": "^(finish|skip@[a-z-]{2,20})$",
+          "keep": true
+        }
+      }
+    },
+    "tour_replay": {},
+    "outfit_pick": {
+      "props": {
+        "outfit": {
+          "type": "id",
+          "pattern": "^(random|\\d{1,2})$",
+          "keep": true
+        }
+      }
+    },
+    "time_open": {},
+    "time_travel": {
+      "props": {
+        "to": {
+          "type": "id",
+          "pattern": "^(present|20\\d\\d-\\d\\d)$",
+          "keep": true
+        },
+        "how": {
+          "type": "enum",
+          "values": ["scrub", "onthisday", "toast", "badge"]
+        }
+      }
+    },
+    "cwv": {
+      "props": {
+        "name": {
+          "type": "enum",
+          "values": ["LCP", "INP", "CLS", "FCP", "TTFB"]
+        },
+        "rating": {
+          "type": "enum",
+          "values": ["good", "needs-improvement", "poor"]
+        },
+        "page": {
+          "type": "id",
+          "pattern": "^(\\(other\\)|/(?!.*(\\d[-._/]?){7})[\\w\\-./]{0,59})$",
+          "keep": true
+        }
+      }
+    },
+    "not_found": {
+      "props": {
+        "path": {
+          "type": "id",
+          "pattern": "^(\\(other\\)|/(?!.*(\\d[-._/]?){7})[\\w\\-./]{0,59})$",
+          "keep": true
+        }
+      }
+    }
+  }
+}

@@ -9,6 +9,7 @@
  * Debugging: open any page with `?debug-analytics` (or `?debug-analytics=off` to stop) and every event, and the
  * server's answer (`X-Track: ok:n` / `dropped:<reason>`), is logged to the console.
  */
+import { init, type Tracker } from 'telemoe/browser';
 import { isOptedOut } from './analytics-optout';
 import type { EventName } from './analytics-events';
 
@@ -47,6 +48,12 @@ const log = (...a: unknown[]) => {
 };
 const optedOut = isOptedOut;
 export const countingOn = () => !optedOut();
+
+// TeleMoe records beside this tracker while the two are compared (src/server/telemoe.ts)
+let tele: Tracker | null = null;
+/** TeleMoe's event list has no property that is sometimes a word and sometimes true or false: send words. */
+export const forTeleMoe = (props: Record<string, string | number | boolean>) =>
+  Object.fromEntries(Object.entries(props).map(([k, v]) => [k, typeof v === 'boolean' ? String(v) : v]));
 
 const visitId = browser
   ? (crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`)
@@ -135,6 +142,7 @@ export function track(name: EventName, props: Props = {}): void {
     for (const [k, v] of Object.entries(props))
       if (v !== undefined) x[k] = typeof v === 'string' ? v.slice(0, 60) : v;
     enqueue({ t: name, p: location.pathname, ...(Object.keys(x).length ? { x } : {}) });
+    if (!optedOut()) tele?.track(name, forTeleMoe(x));
   } catch {
     /* analytics must never break the page */
   }
@@ -148,6 +156,7 @@ if (browser) {
     pagePath = location.pathname;
     visibleSince = document.visibilityState === 'visible' ? performance.now() : 0;
     enqueue({ t: 'page_view', p: pagePath }, true);
+    if (!optedOut()) tele?.view();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
@@ -159,6 +168,8 @@ if (browser) {
     closePage();
     flush();
   });
+  // last, so its page-hide listeners run after the ones above
+  tele = init({ endpoint: '/api/t', enabled: !optedOut(), debug });
 }
 
 /** Debounce helper for filter events (§16.2: stream_filter debounced 1 s). */

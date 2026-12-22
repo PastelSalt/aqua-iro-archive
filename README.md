@@ -105,6 +105,10 @@ search).
 The site counts its own visits: no third-party analytics, no cookies for visitors, IP addresses never stored, and a
 visitor hash that changes every day. See the [privacy page](https://aqua-iro-archive.vercel.app/privacy).
 
+Statistics are moving to [TeleMoe](https://github.com/PastelSalt/telemoe) (`/api/t`), which runs inside the site and
+writes to its own `telemoe_*` tables. Both record while the numbers are compared; `npx telemoe import` copies the older
+history over without changing it.
+
 ## Tech stack
 
 | Layer      | Choice                                                                                                                   |

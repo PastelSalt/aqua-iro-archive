@@ -15,10 +15,16 @@ const pageTitles = Object.fromEntries(CHAPTERS.map((c) => [c.href.replace(/\/$/,
     hint="Fixed daily, weekly, and monthly snapshot at top, followed by the period report, trend chart, audience, and busiest hours."
   />
   <section style="display:grid;gap:14px" data-visitors data-titles={JSON.stringify(pageTitles)}></section>
+  <section style="margin-top:28px" aria-label="TeleMoe statistics">
+    <telemoe-dashboard endpoint="/api/t" lang="en"></telemoe-dashboard>
+  </section>
 </Keeper>
 
 <script>
   import { renderVisitors } from '../../scripts/keeper/visitors';
   const host = document.querySelector<HTMLElement>('[data-visitors]')!;
   renderVisitors(host, { full: true, pageTitles: JSON.parse(host.dataset.titles ?? '{}') });
+  // TeleMoe's own screen, served by the site itself
+  const dashboard = '/api/t?dashboard';
+  void import(/* @vite-ignore */ dashboard);
 </script>

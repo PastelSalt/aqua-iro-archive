@@ -14,7 +14,7 @@ Include what you found, how to reproduce it, and what it could affect. You'll ge
 ## Scope
 
 In scope: the site at <https://aqua-iro-archive.vercel.app> and this repository — the message board (`/api/messages`,
-board actions), the analytics endpoint (`/api/hi`), and the Keeper (`/keeper`, `/api/admin`, sign-in and two-factor).
+board actions), the analytics endpoints (`/api/hi`, `/api/t`), and the Keeper (`/keeper`, `/api/admin`, sign-in and two-factor).
 
 Out of scope: denial-of-service and volume testing, social engineering, and the third-party services the site uses
 (Vercel, Neon, Cloudflare Turnstile, YouTube), which have their own programs.
