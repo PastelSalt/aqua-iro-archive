@@ -143,7 +143,7 @@ for (let d = 59; d >= 0; d--) {
       add(at, { ...base, event: 'page_view', path, ref: i === 0 ? pick(REFS) : null });
       add(new Date(at.getTime() + 50_000), { ...base, event: 'page_dwell', path, ms: 15_000 + rand(120_000) });
       if (path === '/streaming' && rand(2)) add(at, { ...base, event: 'stream_open', path, props: { id: pick(streamIds.slice(0, 80)) } });
-      if (path === '/streaming' && !rand(3)) add(at, { ...base, event: 'stream_search', path, props: { q: pick(['マイクラ', 'minecraft', 'apex', '3D', 'karaoke']) } });
+      if (path === '/streaming' && !rand(3)) add(at, { ...base, event: 'stream_search', path, props: { len: 2 + rand(8) } });
       if (path === '/clips' && rand(2)) add(at, { ...base, event: 'clip_open', path, props: { id: pick(clipIds) } });
       if (path === '/arts' && rand(2)) add(at, { ...base, event: 'art_open', path, props: { id: pick(artIds.slice(0, 40)) } });
       if (path === '/' && !rand(3)) {

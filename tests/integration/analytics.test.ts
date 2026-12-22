@@ -75,7 +75,7 @@ async function visit(
 }
 
 describe('beacons and the visitor hash', () => {
-  it('drops malformed beacons and unknown events, and caps properties', () => {
+  it('drops malformed beacons, unknown events and unknown properties', () => {
     expect(parseBeacon(null, ctx(UA_PC, '1.1.1.1'))).toEqual([]);
     expect(parseBeacon({ v: 'x', e: [] }, ctx(UA_PC, '1.1.1.1'))).toEqual([]); // visit id too short
     const list = parseBeacon(
@@ -85,7 +85,7 @@ describe('beacons and the visitor hash', () => {
           { t: 'page_view', p: '/streaming' },
           { t: 'made_up_event' },
           { t: 'page_dwell', ms: 0 }, // no duration: dropped
-          { t: 'stream_open', x: { id: 'a'.repeat(80), year: 2020, Bad: 'no', evil: { nested: 1 } } },
+          { t: 'stream_open', x: { id: 'abc', year: '2020', Bad: 'no', evil: { nested: 1 } } },
         ],
       },
       ctx(UA_PHONE, '1.1.1.1'),
@@ -98,7 +98,7 @@ describe('beacons and the visitor hash', () => {
       country: 'JP',
       path: '/streaming',
     });
-    expect(list[1]!.props).toEqual({ id: 'a'.repeat(60), year: 2020 });
+    expect(list[1]!.props).toEqual({ id: 'abc', year: '2020' });
   });
 
   it('one random salt per day, kept in the database; the hash never contains the IP', async () => {

@@ -60,8 +60,8 @@ export async function insights(
     return { label: pretty(v) };
   };
 
-  const [embeds, songs, clips, streams, searches, years, arts, artSections, events, outfits, cards] =
-    await Promise.all([
+  const [embeds, songs, clips, streams, years, arts, artSections, events, outfits, cards] = await Promise.all(
+    [
       rows('embed_play', 'id', video),
       rows('song_play', 'id', video),
       rows('clip_open', 'id', video),
@@ -69,14 +69,14 @@ export async function insights(
         const s = L.stream.get(v);
         return s ? { label: s.title, hint: String(s.year) } : { label: removed(v) };
       }),
-      rows('stream_search', 'q', raw),
       rows('stream_filter', 'year', raw),
       rows('art_open', 'id', (v) => ({ label: L.art.get(v) ?? removed(v) })),
       rows('art_section', 'section', (v) => ({ label: pretty(v) })),
       rows('event_open', 'id', (v) => ({ label: L.event.get(v) ?? removed(v) })),
       rows('outfit_pick', 'outfit', (v) => ({ label: pretty(v) })),
       rows('chapter_card', 'to', chapter),
-    ]);
+    ],
+  );
   const [
     talkStart,
     talkEnd,
@@ -145,12 +145,6 @@ export async function insights(
       title: 'The archive',
       cards: [
         { title: 'Streams opened', icon: 'broadcast', rows: streams },
-        {
-          title: 'Stream searches',
-          icon: 'magnifying-glass',
-          rows: searches,
-          hint: 'What people typed (first 30 characters)',
-        },
         { title: 'Year filters', icon: 'calendar-dots', rows: years },
         { title: 'Clips opened', icon: 'scissors', rows: clips },
         { title: 'Art opened', icon: 'palette', rows: arts },

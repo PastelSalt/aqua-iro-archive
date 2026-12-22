@@ -587,7 +587,8 @@ const totalHours = summary.hours;
       sync(true);
       clearTimeout(searchLog);
       if (q.length >= 2)
-        searchLog = setTimeout(() => track('stream_search', { q: q.slice(0, 30), len: q.length }), 1500);
+        // the length only: what people type never leaves the browser
+        searchLog = setTimeout(() => track('stream_search', { len: q.length }), 1500);
     }, 150);
     input.addEventListener('input', runSearch);
 

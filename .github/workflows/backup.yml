@@ -29,7 +29,9 @@ jobs:
           DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: |
           stamp=$(date -u +%Y%m%d)
-          /usr/lib/postgresql/17/bin/pg_dump --no-owner --format=custom "$DATABASE_URL_UNPOOLED" -f "aqua-$stamp.dump"
+          # the salts' rows stay out: with them, the visitor hashes in the same dump could be traced back to IPs
+          /usr/lib/postgresql/17/bin/pg_dump --no-owner --format=custom --exclude-table-data=public.analytics_salts \
+            "$DATABASE_URL_UNPOOLED" -f "aqua-$stamp.dump"
           age -R ops/backup-recipient.txt -o "aqua-$stamp.dump.age" "aqua-$stamp.dump"
           rm "aqua-$stamp.dump"
           ls -la

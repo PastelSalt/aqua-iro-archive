@@ -74,6 +74,10 @@ artifacts for 90 days. To test or perform a restore **without** overwriting prod
 4. Spot-check row counts (`messages`, `reports`, `blocked_terms`, `analytics_daily`, `user`), then delete the
    temporary Neon branch and remove local `.dump` files (`rm aqua.dump aqua-YYYYMMDD.dump.age`).
 
+`analytics_salts` comes back **empty** on purpose: the backup leaves its rows out, so the visitor hashes in a dump
+can't be traced to IP addresses. Nothing to do about it; the next visit makes a new salt (after a real restore,
+someone who visited earlier that day counts twice).
+
 ## Visitor numbers look wrong or empty
 
 The site counts its own visits (`docs/plans/ANALYTICS-REBUILD-PLAN.md`): the browser sends events to `/api/hi`, which

@@ -19,7 +19,7 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { rows, type DB } from './db/types';
-import { EVENT_NAMES } from '../lib/analytics-events';
+import { EVENT_NAMES, cleanProps } from '../lib/analytics-events';
 
 export const TZ = 'Asia/Manila';
 const TZ_MS = 8 * 3600_000;
@@ -129,7 +129,8 @@ export type EventRow = {
 
 /**
  * One beacon `{ v: visitId, d: device, l: lang, r: referrer host, p: path, e: [{ t, p?, ms?, x? }] }` → rows.
- * Unknown or malformed events are dropped silently: analytics must never throw at visitors.
+ * Unknown or malformed events are dropped silently: analytics must never throw at visitors. Properties not
+ * allowlisted in src/lib/analytics-events.ts are dropped too.
  */
 export function parseBeacon(
   body: unknown,
@@ -153,16 +154,6 @@ export function parseBeacon(
   for (const raw of (b.e as unknown[]).slice(0, 25)) {
     const e = raw as Record<string, unknown> | null;
     if (!e || typeof e !== 'object' || typeof e.t !== 'string' || !EVENTS.has(e.t)) continue;
-    let props: Record<string, string | number | boolean> | null = null;
-    if (e.x && typeof e.x === 'object') {
-      props = {};
-      for (const [k, v] of Object.entries(e.x as Record<string, unknown>).slice(0, 5)) {
-        if (!/^[a-z_]{1,20}$/.test(k)) continue;
-        if (typeof v === 'string') props[k] = v.slice(0, 60);
-        else if ((typeof v === 'number' && Number.isFinite(v)) || typeof v === 'boolean') props[k] = v;
-      }
-      if (!Object.keys(props).length) props = null;
-    }
     const ms =
       typeof e.ms === 'number' && Number.isInteger(e.ms) && e.ms >= 0
         ? Math.min(e.ms, MAX_DURATION_MS)
@@ -174,7 +165,7 @@ export function parseBeacon(
       path: cleanPath(e.p ?? b.p),
       referrerHost: e.t === 'page_view' ? cleanHost(b.r, ctx.ownHost) : null,
       durationMs: ms,
-      props,
+      props: cleanProps(e.t, e.x),
     });
   }
   return out;
