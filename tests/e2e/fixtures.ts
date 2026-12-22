@@ -15,7 +15,9 @@ export const test = base.extend<{ errors: string[] }>({
       if (!localStorage.getItem('aia:prefs'))
         localStorage.setItem('aia:prefs', JSON.stringify({ splash: true, lang: 'ja' }));
       localStorage.setItem('aia:hint.dock', 'true');
-      if (!localStorage.getItem('aia:tour.done')) localStorage.setItem('aia:tour.done', 'true');
+      // not during HELP → Replay the tour: it clears the flag and reloads, and this script runs again
+      if (!localStorage.getItem('aia:tour.done') && !sessionStorage.getItem('aia:tour.replay'))
+        localStorage.setItem('aia:tour.done', 'true');
       if (!sessionStorage.getItem('aia:splash')) sessionStorage.setItem('aia:splash', '1');
     });
     await use(errors);
@@ -24,6 +26,9 @@ export const test = base.extend<{ errors: string[] }>({
 });
 export { expect };
 
-/** Wait until every Preact island has hydrated (WebKit hydrates later than Chromium). */
+/**
+ * Wait until every Preact island that loads by itself has hydrated (WebKit hydrates later than Chromium).
+ * `client:visible` islands are left out: below the fold they stay server-rendered until scrolled to.
+ */
 export const hydrated = (page: Page) =>
-  page.waitForFunction(() => !document.querySelector('astro-island[ssr]'));
+  page.waitForFunction(() => !document.querySelector('astro-island[ssr]:not([client="visible"])'));

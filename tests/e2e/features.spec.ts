@@ -18,6 +18,16 @@ test('Talk with Aqua: shows text without JS, then open → choose → reply', as
   void errors;
 });
 
+test('Home crew board: hydrates once scrolled to', async ({ page, errors }) => {
+  await page.goto('/');
+  const board = page.locator('.home-board');
+  await board.scrollIntoViewIfNeeded();
+  // the server renders "loading"; only the live island replaces it (with notes, or "couldn't load" without an API)
+  await expect(board.locator('.home-board__status', { hasText: '読み込み中' })).toHaveCount(0);
+  await expect(page.locator('astro-island[ssr]')).toHaveCount(0);
+  void errors;
+});
+
 test('Streaming: year filter, tag filter, search and URL state', async ({ page, errors }) => {
   test.slow(); // the 639-row page is heavy when the suite runs in parallel
   await page.goto('/streaming');

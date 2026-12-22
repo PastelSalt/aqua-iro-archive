@@ -4,6 +4,7 @@ test('dock: number keys navigate, aria-current follows, prefs persist across pag
   page,
   errors,
 }) => {
+  test.slow(); // four page loads: WebKit without a GPU can pass 30 s on a slow machine
   await page.goto('/');
   await hydrated(page);
   await expect(page.locator('.dock .dbtn[aria-current="page"]')).toContainText('ホーム');
