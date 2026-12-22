@@ -17,7 +17,7 @@ re-open criteria, and [RUNBOOK.md](./RUNBOOK.md) for day-to-day Keeper / databas
 | Cadence       | Tasks                                                                                                                                                                                                                                                               |
 | :------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Monthly**   | Review and merge grouped Dependabot PRs after CI (`check`) passes; run `npm audit --omit=dev --audit-level=high`; check Keeper **Errors** (`/keeper/errors`) and the daily Discord digest                                                                           |
-| **Quarterly** | Run one backup decrypt + temporary Neon branch restore check ([RUNBOOK.md](./RUNBOOK.md#restoring-from-a-weekly-backup)); review Vercel & Neon usage vs Hobby quotas; check Google Search Console coverage; scan logs for `SEC-09` (`board.undo` POSTs)             |
+| **Quarterly** | Review Vercel & Neon usage vs Hobby quotas; check Google Search Console coverage; scan logs for `SEC-09` (`board.undo` POSTs)                                                                                                                                       |
 | **Yearly**    | Bump Node LTS in [.nvmrc](../.nvmrc) + Vercel settings; upgrade Astro major version **only** if needed for a security fix; rotate `CRON_SECRET` / `IP_HASH_SECRET` (**never** rotate `BETTER_AUTH_SECRET`, per [RUNBOOK.md](./RUNBOOK.md#locked-out-of-two-factor)) |
 | **On Event**  | Security advisory → patch within `7` days; content correction or takedown → handle promptly under README policy; outage or login lockout → follow [RUNBOOK.md](./RUNBOOK.md)                                                                                        |
 
@@ -42,6 +42,6 @@ re-open criteria, and [RUNBOOK.md](./RUNBOOK.md) for day-to-day Keeper / databas
 
 ## Related Docs
 
-- [RUNBOOK.md](./RUNBOOK.md) — Admin recovery (`reset-2fa`, `admin:reset-password`), analytics troubleshooting, backup restore
+- [RUNBOOK.md](./RUNBOOK.md) — Admin recovery (`reset-2fa`, `admin:reset-password`), analytics troubleshooting
 - [BOARD-SETUP.md](./BOARD-SETUP.md) — Initial Neon, Turnstile, Vercel, and Better Auth provisioning
 - [FULL-AUDIT-COMPARISON-2026-12-04.md](./plans/FULL-AUDIT-COMPARISON-2026-12-04.md) — System audit baseline

@@ -53,30 +53,10 @@ npm run admin:reset-password -- you@example.com
 It prompts twice for a new 14+ character passphrase (without echoing it), updates the credential hash via Better Auth's
 password hasher, clears active sessions, writes an audit row, and sends a Discord alert. Then sign in at `/keeper/login`.
 
-## Restoring from a weekly backup
+## Backups
 
-Weekly backups (`.github/workflows/backup.yml`) are encrypted with `age` and retained as `db-backup-*` workflow
-artifacts for 90 days. To test or perform a restore **without** overwriting production:
-
-1. Download the `db-backup-<run_id>` artifact from GitHub Actions (`aqua-YYYYMMDD.dump.age`).
-2. Decrypt it locally with your `age` private key matching `ops/backup-recipient.txt`:
-
-   ```bash
-   age -d -i path/to/backup-key.txt -o aqua.dump aqua-YYYYMMDD.dump.age
-   ```
-
-3. Create a temporary branch in Neon and restore into that branch's unpooled connection string:
-
-   ```bash
-   pg_restore --no-owner --clean --if-exists -d "$TEMP_NEON_UNPOOLED_URL" aqua.dump
-   ```
-
-4. Spot-check row counts (`messages`, `reports`, `blocked_terms`, `analytics_daily`, `user`), then delete the
-   temporary Neon branch and remove local `.dump` files (`rm aqua.dump aqua-YYYYMMDD.dump.age`).
-
-`analytics_salts` comes back **empty** on purpose: the backup leaves its rows out, so the visitor hashes in a dump
-can't be traced to IP addresses. Nothing to do about it; the next visit makes a new salt (after a real restore,
-someone who visited earlier that day counts twice).
+There are no scheduled backups (the owner's choice, 2026-12-22). To undo a mistake, restore the database in Neon,
+which reaches back about 6 hours on the free plan.
 
 ## Visitor numbers look wrong or empty
 
