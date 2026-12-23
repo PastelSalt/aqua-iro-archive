@@ -65,7 +65,12 @@ export default defineConfig({
     },
   },
   vite: {
-    build: { cssMinify: 'lightningcss' },
+    build: {
+      cssMinify: 'lightningcss',
+      // Scripts stay in their own files. A small one written into a page rendered on request (the Keeper) is not in
+      // the Content-Security-Policy's list, which scripts/csp-hash.ts makes from the built HTML, so it never runs.
+      assetsInlineLimit: (file) => (file.endsWith('.js') ? false : undefined),
+    },
     // see src/stubs/empty.js — keeps the build-only bundler out of the serverless function
     resolve: { alias: { rolldown: fileURLToPath(new URL('./src/stubs/empty.js', import.meta.url)) } },
   },
