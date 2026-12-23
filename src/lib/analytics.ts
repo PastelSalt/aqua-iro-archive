@@ -1,5 +1,5 @@
 /**
- * The page side of TeleMoe (github.com/PastelSalt/telemoe): page views and `track`, sent to /api/t
+ * The page side of TeleMoe (github.com/PastelSalt/telemoe): page views and `track`, sent to /api/hi
  * (src/server/telemoe.ts). Events are listed in telemoe.catalogue.json. Never send personal data or note text.
  *
  * Not counted: browsers signed in to the Keeper (the server sees its cookie), and browsers that opted out on
@@ -64,7 +64,7 @@ if (browser) {
   document.addEventListener('astro:page-load', () => {
     if (!isOptedOut()) tele?.view();
   });
-  tele = init({ endpoint: '/api/t', enabled: !isOptedOut(), debug });
+  tele = init({ endpoint: '/api/hi', enabled: !isOptedOut(), debug });
 }
 
 /** Debounce helper for filter events (§16.2: stream_filter debounced 1 s). */

@@ -61,12 +61,12 @@ which reaches back about 6 hours on the free plan.
 ## Visitor numbers look wrong or empty
 
 The site counts its own visits with [TeleMoe](https://github.com/PastelSalt/telemoe): the browser sends events to
-`/api/t`, which stores them in `telemoe_events`. A visit shows up as soon as it's sent; finished days are added up
+`/api/hi`, which stores them in `telemoe_events`. A visit shows up as soon as it's sent; finished days are added up
 into `telemoe_daily` (on traffic and by the nightly clean-up) and raw rows are deleted after 90 days. Check, in
 order:
 
 1. **Watch one visit.** In a private window (not signed in to the Keeper, no blocker extensions) open
-   `https://aqua-iro-archive.vercel.app/?debug-analytics` with the Network tab open. The request to `/api/t` answers
+   `https://aqua-iro-archive.vercel.app/?debug-analytics` with the Network tab open. The request to `/api/hi` answers
    `204` with an `x-telemoe` header: `ok:1` means it was stored; `dropped:<reason>` says why not (`bot`,
    `excluded` = signed-in Keeper browser, `origin`, `body`, `empty`, `limit`, `error` = see the Vercel logs for
    `TeleMoe`). No request at all means an extension blocked it or "Don't count this browser" is on.

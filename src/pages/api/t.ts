@@ -1,4 +1,4 @@
-/** TeleMoe's one path: POST records a beacon, GET ?stats and ?dashboard serve the Keeper. See src/server/telemoe.ts. */
+/** TeleMoe: GET ?stats and ?dashboard serve the Keeper (visits arrive at ./hi.ts). See src/server/telemoe.ts. */
 import type { APIRoute } from 'astro';
 import { telemoe } from '../../server/telemoe';
 

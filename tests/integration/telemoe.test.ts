@@ -174,3 +174,14 @@ describe('TeleMoe on this site', () => {
     expect(Object.keys(map.events).sort()).toEqual([...EVENT_NAMES].sort());
   });
 });
+
+it('the address the pages send to records a view', async () => {
+  const { ALL: hi } = await import('../../src/pages/api/hi');
+  const request = new Request(`https://${HOST}/api/hi`, {
+    method: 'POST',
+    headers: { host: HOST, origin: `https://${HOST}`, 'user-agent': UA, 'x-real-ip': '203.0.113.8' },
+    body: JSON.stringify({ v: 1, session: 'b'.repeat(32), events: [{ name: 'view', location: '/about' }] }),
+  });
+  const response = (await hi({ request } as Parameters<typeof hi>[0])) as Response;
+  expect(response.headers.get('x-telemoe')).toBe('ok:1');
+});

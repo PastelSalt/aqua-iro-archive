@@ -105,7 +105,7 @@ search).
 The site counts its own visits: no third-party analytics, no cookies for visitors, IP addresses never stored, and a
 visitor hash that changes every day. See the [privacy page](https://aqua-iro-archive.vercel.app/privacy).
 
-The counting is [TeleMoe](https://github.com/PastelSalt/telemoe) (`/api/t`), which runs inside the site and writes to
+The counting is [TeleMoe](https://github.com/PastelSalt/telemoe) (`/api/hi`), which runs inside the site and writes to
 its own `telemoe_*` tables. Events and their allowed values are listed in `telemoe.catalogue.json`.
 
 ## Tech stack
@@ -126,7 +126,7 @@ its own `telemoe_*` tables. Events and their allowed values are listed in `telem
 flowchart LR
   visitor([Visitor]) -->|static pages| cdn[Vercel CDN]
   visitor -->|notes, reports| actions[Astro Actions]
-  visitor -->|page views| hi["/api/t"]
+  visitor -->|page views| hi["/api/hi"]
   actions --> turnstile[Cloudflare Turnstile]
   actions --> db[(Neon Postgres)]
   hi --> db
