@@ -234,7 +234,7 @@ export default function Dock({ initialPath = '/' }: { initialPath?: string }) {
               icon="dots-three-outline"
               label={{ ja: 'もっと', en: 'MORE' }}
               onClick={() => setSheet(true)}
-              ariaLabel={say('すべてのチャプターとシステム', 'All chapters and system')}
+              ariaLabel={say('もっと：すべてのチャプターとシステム', 'More: all chapters and system')}
               attrs={{ 'aria-expanded': sheet, 'aria-haspopup': 'dialog' }}
             />
           </li>

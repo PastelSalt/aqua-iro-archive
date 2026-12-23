@@ -31,6 +31,11 @@ export default function DockButton({
   onClick,
   attrs,
 }: Props) {
+  // A button's spoken name has to contain the label people see, so voice control can find it (WCAG 2.5.3).
+  const name =
+    ariaLabel && typeof label === 'string' && !ariaLabel.toLowerCase().includes(label.toLowerCase())
+      ? `${label}: ${ariaLabel}`
+      : ariaLabel;
   const inner = (
     <>
       <svg class="dbtn__icon" style={`--ph-fill:var(${tint})`} aria-hidden="true" focusable="false">
@@ -69,7 +74,7 @@ export default function DockButton({
       type="button"
       class="dbtn"
       aria-pressed={pressed}
-      aria-label={ariaLabel}
+      aria-label={name}
       onClick={onClick as never}
       {...attrs}
     >
