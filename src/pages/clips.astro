@@ -70,8 +70,8 @@ const hasDates = clips.every((c) => c.data.published);
             data-event="clip_open"
             data-id={c.id}
             data-rank={c.data.rank}
-            aria-label={`Play: ${c.data.title} — clip by ${c.data.clipper}`}
           >
+            <span class="sr-only">Play: </span>
             <span class="clip__th">
               <img
                 src={`https://i.ytimg.com/vi/${c.id}/hqdefault.jpg`}
@@ -90,6 +90,7 @@ const hasDates = clips.every((c) => c.data.published);
               #{c.data.rank}
             </span>
             <span class="podium__title">{c.data.title}</span>
+            <span class="sr-only"> — clip by {c.data.clipper}</span>
           </a>
           <span class="clip__meta">
             <span class="clip__by">
@@ -172,8 +173,8 @@ const hasDates = clips.every((c) => c.data.published);
             data-event="clip_open"
             data-id={c.id}
             data-rank={c.data.rank}
-            aria-label={`Play: ${c.data.title} — clip by ${c.data.clipper}`}
           >
+            <span class="sr-only">Play: </span>
             <span class="clip__th">
               <img
                 src={`https://i.ytimg.com/vi/${c.id}/hqdefault.jpg`}
@@ -196,6 +197,7 @@ const hasDates = clips.every((c) => c.data.published);
               <Odometer text={`#${c.data.rank}`} />
             </span>
             <span class="clip__title">{c.data.title}</span>
+            <span class="sr-only"> — clip by {c.data.clipper}</span>
           </a>
           <span class="clip__meta">
             <span class="clip__by">

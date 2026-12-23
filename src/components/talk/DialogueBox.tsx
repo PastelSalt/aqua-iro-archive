@@ -373,8 +373,8 @@ export default function DialogueBox({ first }: Props) {
           )}
         </span>
         <div class="dialog-box__ctrls">
-          <button type="button" onClick={finishLine} disabled={!typing} aria-label={say('スキップ', 'Skip')}>
-            SKIP ▸▸
+          <button type="button" onClick={finishLine} disabled={!typing}>
+            SKIP <span aria-hidden="true">▸▸</span>
           </button>
           <button type="button" aria-pressed={auto} onClick={() => setAuto((v) => !v)}>
             AUTO
