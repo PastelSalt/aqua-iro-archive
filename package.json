@@ -51,8 +51,7 @@
     "@preact/signals": "2.11.3",
     "@vercel/functions": "3.9.11",
     "astro": "7.4.14",
-    "better-auth": "1.7.7",
-    "budoux": "0.9.3",
+    "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
     "fuse.js": "7.5.0",
     "gsap": "3.15.0",
@@ -88,6 +87,11 @@
     "tar@<=8.0.1": "8.1.2",
     "@vercel/cli-config": {
       "zod": "4.6.6"
+    },
+    "css-select": "7.0.0",
+    "css-what": "8.1.0",
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
     }
   }
 }
